@@ -35,14 +35,21 @@ export function MessagesPage() {
   const bottom = useRef<HTMLDivElement | null>(null);
 
   const conversations = useQuery({
+    refetchInterval: import.meta.env.VITE_HTTP_CHAT === "true" ? 15000 : false,
     queryKey: ["conversations"],
     queryFn: () => api<{ items: Conversation[] }>("/api/conversations"),
   });
   const thread = useQuery({
+    refetchInterval: import.meta.env.VITE_HTTP_CHAT === "true" ? 7500 : false,
     queryKey: ["thread", id],
     enabled: Boolean(id),
     queryFn: () => api<Thread>(`/api/conversations/${id}/messages`),
   });
+  const lastMessage = thread.data?.messages[thread.data.messages.length - 1];
+  useEffect(() => {
+    if (import.meta.env.VITE_HTTP_CHAT !== "true" || !id || !lastMessage || lastMessage.mine || lastMessage.seenAt) return;
+    api(`/api/conversations/${id}/read`, { method: "POST" }).then(() => client.invalidateQueries({ queryKey: ["conversations"] })).catch(() => undefined);
+  }, [id, lastMessage?.id, client]);
 
   useEffect(() => {
     if (!socket) return;
@@ -279,3 +286,4 @@ function Filter({ active, children, onClick }: { active: boolean; children: stri
     </button>
   );
 }
+

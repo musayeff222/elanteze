@@ -9,7 +9,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || import.meta.env.VITE_HTTP_CHAT === "true") {
       setSocket(null);
       return;
     }
@@ -27,3 +27,4 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 export function useSocket() {
   return useContext(SocketContext);
 }
+
