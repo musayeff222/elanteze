@@ -59,6 +59,45 @@ function seedPassword(name: string, fallback: string): string {
 }
 
 async function main() {
+  const demos: DemoListing[] = [
+    { title: "iPhone 15 Pro 256GB Natural Titanium", description: "Az işlənib, batareya 96 faizdir. Qutu və orijinal kabeli var. Ciddi alıcılar yaza bilər.", price: 1890, condition: "LIKE_NEW", brand: "Apple", category: "telefon", subcategory: "iphone", city: "baki", seller: "resad@alver.az", views: 240, featured: true, color: colors[0] },
+    { title: "Samsung Galaxy S23 128GB", description: "Ekranda cızıq yoxdur, həmişə şüşədə olub. İki nömrə dəstəkləyir.", price: 920, condition: "GOOD", brand: "Samsung", category: "telefon", subcategory: "samsung", city: "baki", seller: "resad@alver.az", views: 120, color: colors[1] },
+    { title: "Xiaomi Redmi Note 13 8/256", description: "Yeni, bağlı qutudadır. Zəmanət çeki verilir.", price: 430, condition: "NEW", brand: "Xiaomi", category: "telefon", subcategory: "xiaomi", city: "gence", seller: "leyla@alver.az", views: 80, featured: true, color: colors[2] },
+    { title: "LG 55 düym 4K Smart televizor", description: "2022 modeldir. Divar kronşteyni hədiyyədir. Evdən götürmə Bakı, Xətai.", price: 750, condition: "GOOD", brand: "LG", category: "elektronika", subcategory: "televizor", city: "baki", seller: "resad@alver.az", views: 160, featured: true, color: colors[3] },
+    { title: "JBL Charge 5 bluetooth dinamik", description: "Səs təmizdir, suya davamlıdır. Çanta ilə birlikdə.", price: 140, condition: "GOOD", brand: "JBL", category: "elektronika", subcategory: "audio", city: "sumqayit", seller: "elvin@alver.az", views: 54, color: colors[4] },
+    { title: "Hyundai Elantra 2018 ehtiyat farası", description: "Sol fara, orijinaldır, çatı yoxdur. Sumqayıtdan götürmək olar.", price: 180, condition: "GOOD", brand: "Hyundai", category: "avtomobil", subcategory: "ehtiyat-hisse", city: "sumqayit", seller: "elvin@alver.az", views: 33, color: colors[5] },
+    { title: "Toyota Prius 2014, 1.8 hibrid", description: "Texniki baxış keçib. Salon təmizdir. Yalnız baxışla, endirim danışıqla.", price: 21500, condition: "GOOD", brand: "Toyota", category: "avtomobil", subcategory: "minik", city: "baki", seller: "elvin@alver.az", views: 410, featured: true, color: colors[6] },
+    { title: "Bosch paltaryuyan maşın 7 kq", description: "İşləkdir, səsi normaldır. 4 ildir evdə istifadə olunur. Özün götür.", price: 320, condition: "FAIR", brand: "Bosch", category: "ev-ve-bag", subcategory: "meiset", city: "baki", seller: "leyla@alver.az", views: 70, color: colors[7] },
+    { title: "Künc divan, boz parça", description: "Qonaq otağı üçün geniş künc divan. Ləkə yoxdur, yataq mexanizmi işləyir.", price: 450, condition: "GOOD", brand: "Yerli", category: "mebel", subcategory: "qonaq-otagi", city: "gence", seller: "leyla@alver.az", views: 61, color: colors[0] },
+    { title: "Kişi gödəkçə, ölçü L", description: "Payızlıq gödəkçə, bir mövsüm geyinilib. Marka Mavi.", price: 45, condition: "GOOD", brand: "Mavi", category: "geyim", subcategory: "kisi", city: "seki", seller: "elvin@alver.az", views: 18, color: colors[1] },
+    { title: "Lenovo IdeaPad 5 noutbuk", description: "Ryzen 5, 16 GB RAM, 512 GB SSD. Ofis və dərs üçün əladır.", price: 980, condition: "LIKE_NEW", brand: "Lenovo", category: "komputer", subcategory: "noutbuk", city: "baki", seller: "resad@alver.az", views: 190, featured: true, color: colors[2] },
+    { title: "Uşaq velosipedi 20 düym", description: "6-9 yaş üçün. Əyləcləri yenidir, zəncir yağlanıb.", price: 85, condition: "GOOD", brand: "Stels", category: "idman", subcategory: "velosiped", city: "lenkeran", seller: "leyla@alver.az", views: 27, color: colors[3] },
+    { title: "Taxta oyuncaq dəsti", description: "Təhlükəsiz boya ilə, iti hissə yoxdur. Yaş 3+.", price: 25, condition: "NEW", brand: "Local", category: "usaq", subcategory: "oyuncaq", city: "sirvan", seller: "leyla@alver.az", views: 12, color: colors[4] },
+    { title: "Kondisioner təmiri və qaz vurulması", description: "Bakı və Sumqayıtda çıxış edirik. Diaqnostika pulsuzdur.", price: 40, condition: "NEW", brand: "ALVER usta", category: "xidmetler", subcategory: "temir", city: "baki", seller: "elvin@alver.az", views: 44, color: colors[5] },
+    { title: "Kitab rəfi, palıd rəng", description: "5 mərtəbəli kitab rəfi. Sökülüb aparılır, vintləri tamdır.", price: 60, condition: "FAIR", category: "diger", subcategory: "muxtelif", city: "mingecevir", seller: "resad@alver.az", views: 15, color: colors[6] },
+    { title: "iPhone 13 128GB qırmızı", description: "Batareya 88 faiz. Face ID işləyir. Yalnız nağd.", price: 690, condition: "GOOD", brand: "Apple", category: "telefon", subcategory: "iphone", city: "naxcivan", seller: "resad@alver.az", views: 77, color: colors[7] },
+    { title: "Gözləmədə olan planşet elanı", description: "Bu elan moderator təsdiqini gözləyir. Samsung planşet, ekran təmizdir, qələmi var.", price: 310, condition: "GOOD", brand: "Samsung", category: "elektronika", subcategory: "televizor", city: "berde", seller: "leyla@alver.az", views: 0, status: "PENDING", color: colors[0] },
+    { title: "Rədd edilmiş elan nümunəsi", description: "Bu elan nümunə üçün rədd edilib. Açıqlamada əlaqə qaydası pozulduğu göstərilir.", price: 10, condition: "FOR_PARTS", category: "diger", subcategory: "muxtelif", city: "sabirabad", seller: "elvin@alver.az", views: 2, status: "REJECTED", reason: "Açıqlamada kənar ödəniş linki var", color: colors[1] },
+    { title: "Satılmış Nike idman ayaqqabısı", description: "Ölçü 42, bir dəfə geyinilib. Alıcı tapıldığı üçün satıldı.", price: 70, condition: "LIKE_NEW", brand: "Nike", category: "geyim", subcategory: "kisi", city: "baki", seller: "leyla@alver.az", views: 90, status: "SOLD", color: colors[2] },
+  ];
+  if (process.env.STAGING_MODE === "true" && process.env.VERCEL === "1") {
+    process.env.UPLOAD_STORAGE = "database";
+    const images = await prisma.listingImage.findMany({
+      where: { isCover: true, listing: { publicNumber: { lte: demos.length } } },
+      include: { listing: { select: { publicNumber: true, title: true } } },
+    });
+    const names = images.flatMap(i => [i.url, i.thumbnailUrl].map(u => u.split("/").pop()!));
+    const stored = new Set((await prisma.stagingUpload.findMany({
+      where: { name: { in: names } }, select: { name: true }
+    })).map(row => row.name));
+    for (const image of images) {
+      const demo = demos[image.listing.publicNumber - 1];
+      if (!demo || demo.title !== image.listing.title) continue;
+      if ([image.url, image.thumbnailUrl].some(u => stored.has(u.split("/").pop()!))) continue;
+      const data = await placeholderImage(demo.color);
+      await prisma.listingImage.updateMany({ where: { id: image.id, url: image.url }, data });
+    }
+  }
   if (process.env.STAGING_MODE === "true" && (await prisma.listing.count()) > 0) {
     console.log("Staging demo data already exists; leaving existing accounts unchanged.");
     return;
@@ -160,28 +199,6 @@ async function main() {
     console.log("Demo elanlar artıq var, keçildi.");
     return;
   }
-
-  const demos: DemoListing[] = [
-    { title: "iPhone 15 Pro 256GB Natural Titanium", description: "Az işlənib, batareya 96 faizdir. Qutu və orijinal kabeli var. Ciddi alıcılar yaza bilər.", price: 1890, condition: "LIKE_NEW", brand: "Apple", category: "telefon", subcategory: "iphone", city: "baki", seller: "resad@alver.az", views: 240, featured: true, color: colors[0] },
-    { title: "Samsung Galaxy S23 128GB", description: "Ekranda cızıq yoxdur, həmişə şüşədə olub. İki nömrə dəstəkləyir.", price: 920, condition: "GOOD", brand: "Samsung", category: "telefon", subcategory: "samsung", city: "baki", seller: "resad@alver.az", views: 120, color: colors[1] },
-    { title: "Xiaomi Redmi Note 13 8/256", description: "Yeni, bağlı qutudadır. Zəmanət çeki verilir.", price: 430, condition: "NEW", brand: "Xiaomi", category: "telefon", subcategory: "xiaomi", city: "gence", seller: "leyla@alver.az", views: 80, featured: true, color: colors[2] },
-    { title: "LG 55 düym 4K Smart televizor", description: "2022 modeldir. Divar kronşteyni hədiyyədir. Evdən götürmə Bakı, Xətai.", price: 750, condition: "GOOD", brand: "LG", category: "elektronika", subcategory: "televizor", city: "baki", seller: "resad@alver.az", views: 160, featured: true, color: colors[3] },
-    { title: "JBL Charge 5 bluetooth dinamik", description: "Səs təmizdir, suya davamlıdır. Çanta ilə birlikdə.", price: 140, condition: "GOOD", brand: "JBL", category: "elektronika", subcategory: "audio", city: "sumqayit", seller: "elvin@alver.az", views: 54, color: colors[4] },
-    { title: "Hyundai Elantra 2018 ehtiyat farası", description: "Sol fara, orijinaldır, çatı yoxdur. Sumqayıtdan götürmək olar.", price: 180, condition: "GOOD", brand: "Hyundai", category: "avtomobil", subcategory: "ehtiyat-hisse", city: "sumqayit", seller: "elvin@alver.az", views: 33, color: colors[5] },
-    { title: "Toyota Prius 2014, 1.8 hibrid", description: "Texniki baxış keçib. Salon təmizdir. Yalnız baxışla, endirim danışıqla.", price: 21500, condition: "GOOD", brand: "Toyota", category: "avtomobil", subcategory: "minik", city: "baki", seller: "elvin@alver.az", views: 410, featured: true, color: colors[6] },
-    { title: "Bosch paltaryuyan maşın 7 kq", description: "İşləkdir, səsi normaldır. 4 ildir evdə istifadə olunur. Özün götür.", price: 320, condition: "FAIR", brand: "Bosch", category: "ev-ve-bag", subcategory: "meiset", city: "baki", seller: "leyla@alver.az", views: 70, color: colors[7] },
-    { title: "Künc divan, boz parça", description: "Qonaq otağı üçün geniş künc divan. Ləkə yoxdur, yataq mexanizmi işləyir.", price: 450, condition: "GOOD", brand: "Yerli", category: "mebel", subcategory: "qonaq-otagi", city: "gence", seller: "leyla@alver.az", views: 61, color: colors[0] },
-    { title: "Kişi gödəkçə, ölçü L", description: "Payızlıq gödəkçə, bir mövsüm geyinilib. Marka Mavi.", price: 45, condition: "GOOD", brand: "Mavi", category: "geyim", subcategory: "kisi", city: "seki", seller: "elvin@alver.az", views: 18, color: colors[1] },
-    { title: "Lenovo IdeaPad 5 noutbuk", description: "Ryzen 5, 16 GB RAM, 512 GB SSD. Ofis və dərs üçün əladır.", price: 980, condition: "LIKE_NEW", brand: "Lenovo", category: "komputer", subcategory: "noutbuk", city: "baki", seller: "resad@alver.az", views: 190, featured: true, color: colors[2] },
-    { title: "Uşaq velosipedi 20 düym", description: "6-9 yaş üçün. Əyləcləri yenidir, zəncir yağlanıb.", price: 85, condition: "GOOD", brand: "Stels", category: "idman", subcategory: "velosiped", city: "lenkeran", seller: "leyla@alver.az", views: 27, color: colors[3] },
-    { title: "Taxta oyuncaq dəsti", description: "Təhlükəsiz boya ilə, iti hissə yoxdur. Yaş 3+.", price: 25, condition: "NEW", brand: "Local", category: "usaq", subcategory: "oyuncaq", city: "sirvan", seller: "leyla@alver.az", views: 12, color: colors[4] },
-    { title: "Kondisioner təmiri və qaz vurulması", description: "Bakı və Sumqayıtda çıxış edirik. Diaqnostika pulsuzdur.", price: 40, condition: "NEW", brand: "ALVER usta", category: "xidmetler", subcategory: "temir", city: "baki", seller: "elvin@alver.az", views: 44, color: colors[5] },
-    { title: "Kitab rəfi, palıd rəng", description: "5 mərtəbəli kitab rəfi. Sökülüb aparılır, vintləri tamdır.", price: 60, condition: "FAIR", category: "diger", subcategory: "muxtelif", city: "mingecevir", seller: "resad@alver.az", views: 15, color: colors[6] },
-    { title: "iPhone 13 128GB qırmızı", description: "Batareya 88 faiz. Face ID işləyir. Yalnız nağd.", price: 690, condition: "GOOD", brand: "Apple", category: "telefon", subcategory: "iphone", city: "naxcivan", seller: "resad@alver.az", views: 77, color: colors[7] },
-    { title: "Gözləmədə olan planşet elanı", description: "Bu elan moderator təsdiqini gözləyir. Samsung planşet, ekran təmizdir, qələmi var.", price: 310, condition: "GOOD", brand: "Samsung", category: "elektronika", subcategory: "televizor", city: "berde", seller: "leyla@alver.az", views: 0, status: "PENDING", color: colors[0] },
-    { title: "Rədd edilmiş elan nümunəsi", description: "Bu elan nümunə üçün rədd edilib. Açıqlamada əlaqə qaydası pozulduğu göstərilir.", price: 10, condition: "FOR_PARTS", category: "diger", subcategory: "muxtelif", city: "sabirabad", seller: "elvin@alver.az", views: 2, status: "REJECTED", reason: "Açıqlamada kənar ödəniş linki var", color: colors[1] },
-    { title: "Satılmış Nike idman ayaqqabısı", description: "Ölçü 42, bir dəfə geyinilib. Alıcı tapıldığı üçün satıldı.", price: 70, condition: "LIKE_NEW", brand: "Nike", category: "geyim", subcategory: "kisi", city: "baki", seller: "leyla@alver.az", views: 90, status: "SOLD", color: colors[2] },
-  ];
 
   const createdListings: { id: string; slug: string; seller: string; title: string }[] = [];
   for (const demo of demos) {
