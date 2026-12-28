@@ -1,15 +1,36 @@
 {
   "framework": null,
-  "installCommand": "(cd backend && npm install --include=dev --no-audit && npm run prisma:generate) && (cd frontend && npm install --include=dev --no-audit)",
-  "buildCommand": "(cd backend && npm run build) && (cd frontend && VITE_HTTP_CHAT=true npm run build) && cd backend && npm run prisma:deploy && NODE_ENV=production STAGING_MODE=true UPLOAD_STORAGE=database UPLOAD_DIR=/tmp/elanteze npm run seed",
-  "outputDirectory": "frontend/dist",
-  "regions": ["fra1"],
-  "functions": {"api/index.js": {"includeFiles": "backend/node_modules/.prisma/client/**"}},
+  "installCommand": "if [ -d prisma ]; then cd ..; fi; (cd backend && npm install --include=dev --no-audit && npm run prisma:generate) && (cd frontend && npm install --include=dev --no-audit)",
+  "buildCommand": "out=\"$PWD/web-dist\"; if [ -d prisma ]; then cd ..; fi; (cd backend && npm run build) && (cd frontend && VITE_HTTP_CHAT=true npm run build) && cp -R frontend/dist \"$out\" && cd backend && npm run prisma:deploy && NODE_ENV=production STAGING_MODE=true UPLOAD_STORAGE=database UPLOAD_DIR=/tmp/elanteze npm run seed",
+  "outputDirectory": "web-dist",
+  "regions": [
+    "fra1"
+  ],
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{backend/,}node_modules/.prisma/client/**"
+    }
+  },
   "rewrites": [
-    {"source": "/api/:path*", "destination": "/api/index"},
-    {"source": "/uploads/:path*", "destination": "/api/index"},
-    {"source": "/health", "destination": "/api/index"},
-    {"source": "/sitemap.xml", "destination": "/api/index"},
-    {"source": "/(.*)", "destination": "/index.html"}
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/uploads/:path*",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }
