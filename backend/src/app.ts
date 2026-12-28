@@ -1,4 +1,8 @@
 import compression from "compression";
+import path from "path";
+import fs from "fs";
+import { prisma } from "./lib/prisma";
+import { asyncHandler } from "./middleware/asyncHandler";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
@@ -24,7 +28,19 @@ export function createApp() {
   app.use(compression());
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
-  app.use("/uploads", express.static(config.uploadDir, { index: false, dotfiles: "deny", fallthrough: false }));
+  if (process.env.STAGING_MODE === "true") app.use((_req, res, next) => { res.setHeader("X-Robots-Tag", "noindex, nofollow"); next(); });
+  if (process.env.UPLOAD_STORAGE === "database") {
+    app.get("/uploads/:filename", asyncHandler(async (req, res) => {
+      const filename = req.params.filename;
+      if (!/^[a-f0-9]{32}(_thumb)?\.(webp|mp4|webm)$/.test(filename)) { res.sendStatus(404); return; }
+      const file = await prisma.stagingUpload.findUnique({ where: { name: filename } });
+      if (!file) { res.sendStatus(404); return; }
+      res.set("Cache-Control", "public, max-age=86400").type(file.contentType).send(Buffer.from(file.data));
+    }));
+  } else {
+    app.use("/uploads", express.static(config.uploadDir, { index: false, dotfiles: "deny", fallthrough: false }));
+  }
+  app.get("/health", (_req, res) => { res.json({ status: "ok" }); });
 
   if (process.env.NODE_ENV !== "test") {
     app.use(
@@ -72,6 +88,15 @@ export function createApp() {
     }
   });
   app.use("/api", apiRouter);
+  if (process.env.SERVE_FRONTEND === "true") {
+    const frontendDir = path.resolve(process.env.FRONTEND_DIST || "../frontend/dist");
+    if (!fs.existsSync(path.join(frontendDir, "index.html"))) throw new Error("Frontend build not found");
+    app.use(express.static(frontendDir, { index: false }));
+    app.get("*", (req, res, next) => {
+      if (req.path.startsWith("/api") || req.path.startsWith("/uploads") || req.path.startsWith("/socket.io") || path.extname(req.path)) { next(); return; }
+      res.sendFile(path.join(frontendDir, "index.html"));
+    });
+  }
   app.use(notFound);
   app.use(errorHandler);
   return app;

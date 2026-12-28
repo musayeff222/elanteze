@@ -52,10 +52,20 @@ type DemoListing = {
   color: string;
 };
 
+function seedPassword(name: string, fallback: string): string {
+  const value = process.env[name];
+  if (process.env.NODE_ENV === "production" && (!value || value.length < 20 || value === fallback)) throw new Error(`${name} must be a unique secret of at least 20 characters`);
+  return value || fallback;
+}
+
 async function main() {
-  const passwordUser = await hashPassword("Istifadeci123!");
-  const passwordAdmin = await hashPassword("Admin123!");
-  const passwordMod = await hashPassword("Moderator123!");
+  if (process.env.STAGING_MODE === "true" && (await prisma.listing.count()) > 0) {
+    console.log("Staging demo data already exists; leaving existing accounts unchanged.");
+    return;
+  }
+  const passwordUser = await hashPassword(seedPassword("SEED_USER_PASSWORD", "Istifadeci123!"));
+  const passwordAdmin = await hashPassword(seedPassword("SEED_ADMIN_PASSWORD", "Admin123!"));
+  const passwordMod = await hashPassword(seedPassword("SEED_MOD_PASSWORD", "Moderator123!"));
 
   const cityRecords = new Map<string, { id: string; name: string; districts: Map<string, string> }>();
   for (let index = 0; index < cities.length; index += 1) {

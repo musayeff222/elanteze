@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: elanteze-staging
+    runtime: node
+    plan: free
+    branch: staging
+    buildCommand: npm ci --prefix backend --include=dev && npm ci --prefix frontend --include=dev && npm run build
+    startCommand: cd backend && npx prisma migrate deploy && npm run seed && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: STAGING_MODE
+        value: "true"
+      - key: SERVE_FRONTEND
+        value: "true"
+      - key: UPLOAD_STORAGE
+        value: database
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: SEED_ADMIN_PASSWORD
+        generateValue: true
+      - key: SEED_MOD_PASSWORD
+        generateValue: true
+      - key: SEED_USER_PASSWORD
+        generateValue: true

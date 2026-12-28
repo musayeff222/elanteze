@@ -86,6 +86,10 @@ afterAll(async () => {
 });
 
 describe("ALVER API", () => {
+  it("health endpoint and API 404 work", async () => {
+    expect((await request(app).get("/health")).status).toBe(200);
+    expect((await request(app).get("/api/nonexistent")).status).toBe(404);
+  });
   it("qeydiyyat və sessiya işləyir", async () => {
     const me = await buyerAgent.get("/api/auth/me");
     expect(me.status).toBe(200);
@@ -95,6 +99,11 @@ describe("ALVER API", () => {
   it("elan, favori, mesaj, şikayət və rəy işləyir", async () => {
     const upload = await buyerAgent.post("/api/uploads/image").attach("file", png, "sekil.png");
     expect(upload.status).toBe(201);
+    const image = await request(app).get(upload.body.url);
+    expect(image.status).toBe(200);
+    expect(image.headers["content-type"]).toContain("image/webp");
+    const thumbnail = await request(app).get(upload.body.thumbnailUrl);
+    expect(thumbnail.status).toBe(200);
     const created = await buyerAgent.post("/api/listings").send({
       title: "Test telefon elanı",
       description: "Bu test elanının açıqlaması kifayət qədər uzundur.",

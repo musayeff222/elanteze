@@ -3,6 +3,15 @@ import fs from "fs/promises";
 import path from "path";
 import sharp from "sharp";
 import { config } from "../config";
+import { prisma } from "./prisma";
+
+async function storeUpload(filename: string, data: Buffer, contentType: string) {
+  if (process.env.UPLOAD_STORAGE === "database") {
+    await prisma.stagingUpload.create({ data: { name: filename, data: new Uint8Array(data), contentType } });
+  } else {
+    await fs.writeFile(path.join(config.uploadDir, filename), data);
+  }
+}
 import { HttpError } from "./errors";
 
 const IMAGE_FORMATS = new Set(["jpeg", "png", "webp"]);
@@ -35,17 +44,19 @@ export async function saveImage(buffer: Buffer): Promise<{ url: string; thumbnai
   const filename = `${id}.webp`;
   const thumbName = `${id}_thumb.webp`;
 
-  await sharp(buffer, { limitInputPixels: 20_000_000 })
+  const full = await sharp(buffer, { limitInputPixels: 20_000_000 })
     .rotate()
     .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
     .webp({ quality: 80 })
-    .toFile(path.join(config.uploadDir, filename));
+    .toBuffer();
+  await storeUpload(filename, full, "image/webp");
 
-  await sharp(buffer, { limitInputPixels: 20_000_000 })
+  const thumb = await sharp(buffer, { limitInputPixels: 20_000_000 })
     .rotate()
     .resize(480, 480, { fit: "cover" })
     .webp({ quality: 72 })
-    .toFile(path.join(config.uploadDir, thumbName));
+    .toBuffer();
+  await storeUpload(thumbName, thumb, "image/webp");
 
   return { url: `/uploads/${filename}`, thumbnailUrl: `/uploads/${thumbName}` };
 }
@@ -59,7 +70,7 @@ export async function saveVideo(buffer: Buffer, mime: string): Promise<{ url: st
   await ensureUploadDir();
   const id = crypto.randomBytes(16).toString("hex");
   const filename = `${id}.${ext}`;
-  await fs.writeFile(path.join(config.uploadDir, filename), buffer);
+  await storeUpload(filename, buffer, ext === "mp4" ? "video/mp4" : "video/webm");
   return { url: `/uploads/${filename}` };
 }
 

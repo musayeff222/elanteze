@@ -380,3 +380,10 @@ model AuditLog {
   @@index([createdAt])
   @@index([actorId])
 }
+
+model StagingUpload {
+  name String @id
+  data Bytes
+  contentType String
+  createdAt DateTime @default(now())
+}

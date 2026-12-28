@@ -1,0 +1,9 @@
+# Elanteze staging (test only)
+
+Deploy the staging branch with Render's free Node web service and a separate Neon free PostgreSQL database. Import render.yaml and set DATABASE_URL through Render's secret environment configuration. Do not use production database credentials. Render generates unique JWT and test user secrets. Test accounts are listed in README; for staging, use the generated SEED_*_PASSWORD values privately in Render, not the README passwords.
+
+The Node service serves the built React frontend, APIs, Socket.IO and image/video endpoints on one HTTPS origin. Uploaded test media is stored in PostgreSQL when UPLOAD_STORAGE=database, avoiding the ephemeral filesystem. Use only small synthetic media files and monitor the database free storage quota. To use Hostinger file storage later, export database media first or retain the database-storage setting. No automatic deletion/retention is implemented for test attachments.
+
+Free services may sleep and have cold starts. Email/SMS verification and password recovery need a separate real mail configuration before going live; never enable debug token exposure in public staging. Existing pre-verified seed accounts can test listings and messages. Seed checks whether sample listings already exist and skips reseeding if so. Disable seed after initial testing by changing the start command to cd backend && npx prisma migrate deploy && npm start.
+
+Before production: run full build, integration tests, register/login, admin authorization, upload and restart persistence, listing CRUD, favorites, chat, email verification, moderation, mobile layout, security review. Remove/rotate test accounts and secrets; configure the production database, mail, domain and migration strategy separately. Keep main untouched until the reviewed staging changes are merged.

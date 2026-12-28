@@ -4,7 +4,8 @@ import { MailTemplate } from "../emails/templates";
 
 export async function sendMail(to: string, template: MailTemplate) {
   if (!config.smtp.host) {
-    console.info(`[poçt] ${to} | ${template.subject}\n${template.text}`);
+    if (config.isProd) console.info("[poçt] SMTP is not configured; mail was not sent.");
+    else console.info(`[poçt] ${to} | ${template.subject}\n${template.text}`);
     return { delivered: false, logged: true };
   }
 

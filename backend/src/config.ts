@@ -20,12 +20,12 @@ export const config = {
   jwtRefreshSecret: secret("JWT_REFRESH_SECRET"),
   accessTtlSec: 60 * 15,
   refreshTtlSec: 60 * 60 * 24 * 7,
-  corsOrigins: (process.env.CORS_ORIGIN || "http://localhost:5173,http://localhost:8080")
+  corsOrigins: (process.env.CORS_ORIGIN || process.env.RENDER_EXTERNAL_URL || "http://localhost:5173,http://localhost:8080")
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean),
   uploadDir: path.resolve(process.env.UPLOAD_DIR || "uploads"),
-  frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
+  frontendUrl: process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:5173",
   isProd: process.env.NODE_ENV === "production",
   exposeDevTokens: process.env.NODE_ENV !== "production",
   smtp: {
