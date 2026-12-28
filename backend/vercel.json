@@ -1,0 +1,27 @@
+{
+  "framework": null,
+  "installCommand": "npm install --include=dev --no-audit && npm run prisma:generate && (cd ../frontend && npm install --include=dev --no-audit)",
+  "buildCommand": "npm run build && (cd ../frontend && VITE_HTTP_CHAT=true npm run build) && cp -R ../frontend/dist web-dist && npm run prisma:deploy && NODE_ENV=production STAGING_MODE=true npm run seed",
+  "outputDirectory": "web-dist",
+  "regions": [
+    "fra1"
+  ],
+  "functions": {
+    "api/*.js": {
+      "includeFiles": "node_modules/.prisma/client/**"
+    }
+  },
+  "routes": [
+    {
+      "src": "/(api/.*|uploads/.*|health|sitemap\\.xml)$",
+      "dest": "/api/index"
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/.*",
+      "dest": "/index.html"
+    }
+  ]
+}
