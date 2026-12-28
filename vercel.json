@@ -1,7 +1,7 @@
 {
   "framework": null,
-  "installCommand": "npm ci --prefix backend --include=dev && npm ci --prefix frontend --include=dev",
-  "buildCommand": "npm run build --prefix backend && VITE_HTTP_CHAT=true npm run build --prefix frontend && cd backend && npx prisma migrate deploy && NODE_ENV=production STAGING_MODE=true UPLOAD_STORAGE=database UPLOAD_DIR=/tmp/elanteze npm run seed",
+  "installCommand": "(cd backend && npm install --include=dev --no-audit && npm run prisma:generate) && (cd frontend && npm install --include=dev --no-audit)",
+  "buildCommand": "(cd backend && npm run build) && (cd frontend && VITE_HTTP_CHAT=true npm run build) && cd backend && npm run prisma:deploy && NODE_ENV=production STAGING_MODE=true UPLOAD_STORAGE=database UPLOAD_DIR=/tmp/elanteze npm run seed",
   "outputDirectory": "frontend/dist",
   "regions": ["fra1"],
   "functions": {"api/index.js": {"includeFiles": "backend/node_modules/.prisma/client/**"}},
