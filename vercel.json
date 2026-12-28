@@ -11,26 +11,17 @@
       "includeFiles": "node_modules/.prisma/client/**"
     }
   },
-  "rewrites": [
+  "routes": [
     {
-      "source": "/api/:path*",
-      "destination": "/api/index"
+      "src": "/(api/.*|uploads/.*|health|sitemap\\.xml)$",
+      "dest": "/api/index"
     },
     {
-      "source": "/uploads/:path*",
-      "destination": "/api/index"
+      "handle": "filesystem"
     },
     {
-      "source": "/health",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/sitemap.xml",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "src": "/.*",
+      "dest": "/index.html"
     }
   ]
 }
