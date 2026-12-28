@@ -7,20 +7,20 @@
     "fra1"
   ],
   "functions": {
-    "api/index.js": {
+    "api/*.js": {
       "includeFiles": "node_modules/.prisma/client/**"
     }
   },
   "routes": [
     {
-      "src": "/(api/.*|uploads/.*|health|sitemap\\.xml)$",
-      "dest": "/api/index"
-    },
-    {
       "handle": "filesystem"
     },
     {
-      "src": "/.*",
+      "src": "/(uploads/.*|health|sitemap\\.xml)$",
+      "dest": "/api/index"
+    },
+    {
+      "src": "/(?!api/).*",
       "dest": "/index.html"
     }
   ]
