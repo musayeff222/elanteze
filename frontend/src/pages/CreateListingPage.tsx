@@ -1,8 +1,8 @@
 import { t } from "../i18n";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { Star, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams,useSearchParams } from "react-router-dom";
 import { api, uploadFile } from "../api";
 import { Seo } from "../components/Seo";
 import { Button, Field, FullSpinner, inputClass } from "../components/ui";
@@ -12,7 +12,16 @@ import { Category, City, Condition, Listing, ListingImage } from "../types";
 
 type DraftImage = ListingImage & { localId: string };
 
-export function CreateListingPage() {
+export function CreateListingPage(){
+ const {slug}=useParams(),[params]=useSearchParams();
+ const draftId=slug?"":params.get("draft")||"";
+ return <ListingEditor key={slug||draftId||"new"} initialId={draftId}/>;
+}
+function ListingEditor({initialId}:{initialId:string}) {
+  const client=useQueryClient();
+  const [draftId,setDraftId]=useState(initialId);
+  const [hydrated,setHydrated]=useState(!initialId);
+
   const { slug } = useParams();
   const navigate = useNavigate();
   const { push } = useToast();
@@ -61,6 +70,30 @@ export function CreateListingPage() {
     setVideoUrl(listing.videos?.[0]?.url || "");
   }, [existing.data]);
 
+  const draft={title,description,price,condition,brand,phone,categoryId,subcategoryId,cityId,districtId,videoUrl,images};
+  const saved=useQuery({queryKey:["loadDraft",initialId],enabled:!!initialId&&!hydrated,
+    queryFn:()=>api<{items:{id:string;data:typeof draft}[]}>("/api/market/drafts")});
+  const record=saved.data?.items.find(item=>item.id===initialId);
+  useEffect(()=>{
+   if(hydrated||!record)return;
+   const d=record.data;
+   setTitle(d.title);setDescription(d.description);setPrice(d.price);setBrand(d.brand);setPhone(d.phone);
+   setCategoryId(d.categoryId);setSubcategoryId(d.subcategoryId);setCityId(d.cityId);setDistrictId(d.districtId);
+   setVideoUrl(d.videoUrl);setCondition(d.condition);
+   setImages(d.images.map((img,i)=>({...img,localId:String(i)})));
+   setHydrated(true);
+  },[record,hydrated]);
+  async function saveDraft(){
+    if(uploads||busy)return;
+    setBusy(true);
+    try{
+      const row=await api<{id:string}>("/api/market/drafts/"+(draftId||"new"),{method:"PUT",body:JSON.stringify(draft)});
+      setDraftId(row.id);
+      client.removeQueries({queryKey:["loadDraft"]});
+      await client.invalidateQueries({queryKey:["market"]});
+      push("Qaralama hesabınızda saxlanıldı");
+    }catch(e){push((e as Error).message)}finally{setBusy(false)}
+  }
   const category = categories.data?.items.find((item) => item.id === categoryId);
   const city = cities.data?.items.find((item) => item.id === cityId);
 
@@ -133,6 +166,12 @@ export function CreateListingPage() {
       const path = listingId ? `/api/listings/${listingId}` : "/api/listings";
       const method = listingId ? "PATCH" : "POST";
       const data = await api<{ listing: Listing; message: string }>(path, { method, body: JSON.stringify(payload) });
+      if(draftId&&!listingId){
+        try{await api("/api/market/drafts/"+draftId,{method:"DELETE"})}catch{push("Qaralama silinmədi")}
+        client.removeQueries({queryKey:["loadDraft"]});
+        client.invalidateQueries({queryKey:["market"]});
+      }
+      client.invalidateQueries({queryKey:["mine"]});
       push(data.message);
       navigate((data.listing as Listing).status === "PENDING" ? "/hesab" : "/elan/"+data.listing.slug);
     } catch (error) {
@@ -142,12 +181,14 @@ export function CreateListingPage() {
     }
   }
 
+  if(!hydrated)return saved.isLoading||record?<FullSpinner/>:<p>Qaralama tapılmadı.</p>;
   if (slug && existing.isLoading) return <FullSpinner />;
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
       {uploads>0 && <p role="status">Fayllar yüklənir…</p>}
       <Seo title={listingId ? "Elanı redaktə et" : "Elan yerləşdir"} />
+      {!slug&&<Button type="button" variant="soft" disabled={busy||uploads>0} onClick={saveDraft}>{draftId?"Qaralamanı yenilə":"Qaralama kimi saxla"}</Button>}
       <h1 className="text-3xl font-extrabold">{listingId ? "Elanı redaktə et" : "Elan yerləşdir"}</h1>
       <div className="flex flex-wrap gap-2 text-sm">
         {["Şəkillər", "Məlumat", "Ünvan", "Yoxlama"].map((label, index) => (

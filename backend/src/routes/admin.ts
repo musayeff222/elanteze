@@ -230,6 +230,7 @@ adminRouter.patch(
       data: {
         role: body.role,
         isBlocked: body.isBlocked, storeName:body.storeName, trustedSeller:body.trustedSeller,
+        ...(body.storeName===null?{storeLogo:null,storeCover:null,storeHours:null,storeAbout:null,storePlan:"Standart",storeLimit:null,storeFeatured:false}:{}),
         followers: body.storeName === null ? { deleteMany: {} } : undefined,
       },
     });

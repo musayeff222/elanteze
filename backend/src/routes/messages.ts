@@ -1,3 +1,4 @@
+import {contact} from "../services/market";
 import { publicListing } from "../services/visibility";
 import { Router } from "express";
 import { HttpError } from "../lib/errors";
@@ -84,6 +85,7 @@ conversationRouter.post(
     const listing = await prisma.listing.findFirst({ where: { ...publicListing(), id: listingId } });
     if (!listing || listing.status !== "ACTIVE") throw new HttpError(404, "Elan tapılmadı");
     if (listing.userId === req.user!.id) throw new HttpError(400, "Öz elanınıza mesaj yaza bilməzsiniz");
+    await contact(req.user!.id,listing.userId);
     const conversation = await prisma.conversation.upsert({
       where: { listingId_buyerId: { listingId: listing.id, buyerId: req.user!.id } },
       update: {},
@@ -165,7 +167,8 @@ messageRouter.post(
       const listing = await prisma.listing.findFirst({ where: { ...publicListing(), id: body.listingId } });
       if (!listing || listing.status !== "ACTIVE") throw new HttpError(404, "Elan tapılmadı");
       if (listing.userId === req.user!.id) throw new HttpError(400, "Öz elanınıza mesaj yaza bilməzsiniz");
-      const conversation = await prisma.conversation.upsert({
+      await contact(req.user!.id,listing.userId);
+    const conversation = await prisma.conversation.upsert({
         where: { listingId_buyerId: { listingId: listing.id, buyerId: req.user!.id } },
         update: {},
         create: { listingId: listing.id, buyerId: req.user!.id, sellerId: listing.userId },
@@ -176,6 +179,7 @@ messageRouter.post(
 
     const conversation = await assertMember(conversationId, req.user!.id);
     const recipientId = conversation.buyerId === req.user!.id ? conversation.sellerId : conversation.buyerId;
+    await contact(req.user!.id,recipientId);
     const now = new Date();
     const message = await prisma.message.create({
       data: {

@@ -1,3 +1,4 @@
+import { contact } from "../services/market";
 import { publicListing } from "../services/visibility";
 import { Router } from "express";
 import { HttpError } from "../lib/errors";
@@ -31,8 +32,16 @@ offerRouter.get(
       }),
     ]);
     res.json({
-      sent: sent.map((row) => ({ ...row, amount: Number(row.amount), listing: { ...row.listing, price: Number(row.listing.price) } })),
-      received: received.map((row) => ({ ...row, amount: Number(row.amount), listing: { ...row.listing, price: Number(row.listing.price) } })),
+      sent: sent.map((row) => ({
+        ...row,
+        amount: Number(row.amount),
+        listing: { ...row.listing, price: Number(row.listing.price) },
+      })),
+      received: received.map((row) => ({
+        ...row,
+        amount: Number(row.amount),
+        listing: { ...row.listing, price: Number(row.listing.price) },
+      })),
     });
   }),
 );
@@ -45,6 +54,7 @@ offerRouter.post(
     const listing = await prisma.listing.findFirst({ where: { ...publicListing(), id: body.listingId } });
     if (!listing || listing.status !== "ACTIVE") throw new HttpError(404, "Elan tapılmadı");
     if (listing.userId === req.user!.id) throw new HttpError(400, "Öz elanınıza təklif edə bilməzsiniz");
+    await contact(req.user!.id, listing.userId);
     const offer = await prisma.offer.create({
       data: {
         listingId: listing.id,
@@ -67,19 +77,50 @@ offerRouter.post(
 offerRouter.patch(
   "/:id",
   asyncHandler(async (req, res) => {
-    const status = req.body.status as "ACCEPTED" | "REJECTED";
-    if (status !== "ACCEPTED" && status !== "REJECTED") throw new HttpError(400, "Status düzgün deyil");
-    const offer = await prisma.offer.findUnique({ where: { id: req.params.id }, include: { listing: true } });
-    if (!offer) throw new HttpError(404, "Təklif tapılmadı");
-    if (offer.listing.userId !== req.user!.id) throw new HttpError(403, "Bu təklifi idarə etmək icazəniz yoxdur");
-    const updated = await prisma.offer.update({ where: { id: offer.id }, data: { status } });
-    await notify({
-      userId: offer.buyerId,
-      type: "NEW_OFFER",
-      title: status === "ACCEPTED" ? "Təklifiniz qəbul edildi" : "Təklifiniz rədd edildi",
-      body: `${offer.listing.title} elanı üzrə təklifiniz ${status === "ACCEPTED" ? "qəbul edildi" : "rədd edildi"}.`,
-      link: `/elan/${offer.listing.slug}`,
+    const { status, amount, revision } = req.body;
+    if (!["ACCEPTED", "REJECTED", "COUNTER"].includes(status)) throw new HttpError(400, "Status düzgün deyil");
+    const offer = await prisma.offer.findFirst({
+      where: { id: req.params.id, listing: publicListing() },
+      include: { listing: true },
     });
-    res.json({ message: "Təklif yeniləndi", offer: { ...updated, amount: Number(updated.amount) } });
+    if (!offer) throw new HttpError(404, "Təklif tapılmadı");
+    const seller = offer.listing.userId;
+    if ((offer.sellerTurn ? seller : offer.buyerId) !== req.user!.id)
+      throw new HttpError(403, "Cavab növbəsi sizdə deyil");
+    if (offer.status !== "PENDING" || revision !== offer.revision)
+      throw new HttpError(409, "Təklif yenilənib, səhifəni yeniləyin");
+    const other = offer.sellerTurn ? offer.buyerId : seller;
+    await contact(req.user!.id, other);
+    const counter = status === "COUNTER";
+    if (
+      counter &&
+      (!Number.isFinite(amount) ||
+        amount <= 0 ||
+        amount > 10000000 ||
+        Number(amount.toFixed(2)) !== amount ||
+        Number(offer.amount) === amount ||
+        offer.revision >= 30)
+    )
+      throw new HttpError(400, "Fərqli və düzgün qiymət daxil edin");
+    const rounds = Array.isArray(offer.rounds) ? offer.rounds : [];
+    const changed = await prisma.offer.updateMany({
+      where: { id: offer.id, status: "PENDING", revision: offer.revision },
+      data: {
+        revision: { increment: 1 },
+        ...(counter
+          ? { sellerTurn: !offer.sellerTurn, amount, rounds: [...rounds, Number(offer.amount)] }
+          : { status }),
+      },
+    });
+    if (!changed.count) throw new HttpError(409, "Təklif yenilənib");
+    const title = counter ? "Qarşı təklif" : status === "ACCEPTED" ? "Təklif qəbul edildi" : "Təklif rədd edildi";
+    await notify({
+      userId: other,
+      type: "NEW_OFFER",
+      title,
+      body: offer.listing.title + " · " + (counter ? amount : offer.amount) + " ₼",
+      link: "/hesab?tab=teklifler&side=" + (offer.sellerTurn ? "sent" : "received"),
+    });
+    res.json({ message: title });
   }),
 );

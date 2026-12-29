@@ -3,6 +3,7 @@
 BEGIN;
 CREATE TEMP TABLE candidates ON COMMIT DROP AS
 WITH used(url) AS (
+ SELECT "storeLogo" FROM "User" UNION SELECT "storeCover" FROM "User" UNION SELECT data::text FROM "Draft" UNION
  SELECT url FROM "ListingImage" UNION SELECT "thumbnailUrl" FROM "ListingImage"
  UNION SELECT url FROM "ListingVideo" UNION SELECT "avatarUrl" FROM "User"
  UNION SELECT "imageUrl" FROM "Message" UNION SELECT "imageUrl" FROM "Banner"

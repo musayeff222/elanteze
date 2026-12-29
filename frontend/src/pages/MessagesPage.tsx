@@ -1,3 +1,4 @@
+import {BlockButton} from "./Market";
 import {
   ArrowLeft,
   Check,
@@ -415,6 +416,7 @@ export function MessagesPage() {
                 </div>
                 <ChevronRight size={18} className="text-mist" />
               </Link>
+              <BlockButton id={other.id}/>
             </header>
             <Link to={"/elan/" + product.slug} className="product-strip">
               {cover && (

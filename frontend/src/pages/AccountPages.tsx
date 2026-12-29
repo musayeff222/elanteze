@@ -1,3 +1,4 @@
+import {AccountExtras,root} from "./Market";
 import {
   ArrowUpRight,
   Bell,
@@ -111,7 +112,8 @@ export function AccountPage() {
   const selected = params.get("tab") || "elanlar";
   const tab = ["elanlar", "profil", "teklifler"].includes(selected) ? selected : "elanlar";
   const [filter, setFilter] = useState("");
-  const [incoming, setIncoming] = useState(true);
+  const [incoming, setIncoming] = useState(params.get("side")!=="sent");
+  useEffect(()=>setIncoming(params.get("side")!=="sent"),[params]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const { user, refreshUser } = useAuth();
@@ -123,6 +125,7 @@ export function AccountPage() {
   });
   const cities = useQuery({ queryKey: ["cities"], queryFn: () => api<{ items: City[] }>("/api/cities") });
   type Offer = {
+    sellerTurn:boolean;revision:number;rounds:number[];
     id: string;
     amount: number;
     status: string;
@@ -205,9 +208,17 @@ export function AccountPage() {
       push((e as Error).message);
     }
   }
-  async function answer(id: string, status: string) {
+  async function answer(offer: Offer, status: string) {
+    const id=offer.id, revision=offer.revision;
+    let amount:number|undefined;
+    if(status==="COUNTER"){
+      const raw=prompt("Qarşı təklifiniz (₼)");
+      if(!raw)return;
+      amount=Number(raw.replace(",","."));
+      if(!Number.isFinite(amount)||amount<=0)return push("Qiyməti yoxlayın");
+    }
     try {
-      await api("/api/offers/" + id, { method: "PATCH", body: JSON.stringify({ status }) });
+      await api("/api/offers/" + id, { method: "PATCH", body: JSON.stringify({ status,revision,amount }) });
       await client.invalidateQueries({ queryKey: ["offers"] });
     } catch (e) {
       push((e as Error).message);
@@ -316,6 +327,7 @@ export function AccountPage() {
           </div>
         </nav>
         <div className="min-w-0 space-y-4">
+          <AccountExtras/>
           {tab === "elanlar" && (
             <>
               <div className="flex items-center justify-between gap-2">
@@ -430,6 +442,10 @@ export function AccountPage() {
                     {listing.rejectionReason && <p className="text-sm text-red-600">{listing.rejectionReason}</p>}
                   </div>
                   <div className="ad-actions">
+                    {(listing.status==="EXPIRED"||(listing.status==="ACTIVE"&&listing.expiresAt&&Date.parse(listing.expiresAt)<=Date.now()))&&
+                      <button className="text-brand-700" onClick={async()=>{
+                        try{await api(root+"/renew/"+listing.id,{method:"POST"});setFilter("");await listings.refetch();push("Elan təsdiqə göndərildi")}catch(e){push((e as Error).message)}
+                      }}>Yenilə</button>}
                     <Link to={"/elan/" + listing.slug + "/redakte"}>
                       <Pencil size={15} />
                       {t("Redaktə")}
@@ -656,22 +672,14 @@ export function AccountPage() {
                     </span>
                   </div>
                   <p className="text-xl font-bold text-brand-700">{formatPrice(Number(offer.amount))}</p>
-                  {incoming && offer.buyer && (
-                    <>
-                      <p className="text-sm">
-                        {offer.buyer.firstName} {offer.buyer.lastName}
-                      </p>
-                      {offer.message && <p className="text-sm text-mist">{offer.message}</p>}
-                      {offer.status === "PENDING" && (
-                        <div className="flex gap-2 pt-2">
-                          <Button onClick={() => answer(offer.id, "ACCEPTED")}>{t("Qəbul")}</Button>
-                          <Button variant="ghost" onClick={() => answer(offer.id, "REJECTED")}>
-                            {t("Rədd")}
-                          </Button>
-                        </div>
-                      )}
-                    </>
-                  )}
+                  {incoming&&offer.buyer&&<p>{offer.buyer.firstName} {offer.buyer.lastName}</p>}
+                  {offer.message&&<p className="text-sm text-mist">{offer.message}</p>}
+                  {!!offer.rounds.length&&<p className="text-xs text-mist">Əvvəlki təkliflər · {offer.rounds.map(n=>formatPrice(n)).join(" → ")}</p>}
+                  {offer.status==="PENDING"&&(incoming===offer.sellerTurn?<div className="flex flex-wrap gap-2">
+                    <Button onClick={()=>answer(offer,"ACCEPTED")}>Qəbul</Button>
+                    {offer.revision<30&&<Button variant="soft" onClick={()=>answer(offer,"COUNTER")}>Qarşı təklif</Button>}
+                    <Button variant="ghost" onClick={()=>answer(offer,"REJECTED")}>Rədd</Button>
+                  </div>:<small>Cavab gözlənilir</small>)}
                 </article>
               ))}
             </>

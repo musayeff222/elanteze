@@ -1,3 +1,4 @@
+import {contact} from "../services/market";
 import { serializeListing } from "../services/serialize";
 import { publicListing } from "../services/visibility";
 import { ItemCondition } from "@prisma/client";
@@ -124,6 +125,7 @@ listingRouter.post(
       where: { ...publicListing(), OR: [{ id: req.params.id }, { slug: req.params.id }] },
     });
     if (!listing || listing.status === "DELETED") throw new HttpError(404, "Elan tapılmadı");
+    if(req.user!.id!==listing.userId) await contact(req.user!.id,listing.userId);
     res.json({ phone: listing.phone });
   }),
 );

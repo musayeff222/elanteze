@@ -50,6 +50,8 @@ enum ReportStatus {
 }
 
 enum NotificationType {
+  ANNOUNCEMENT
+  SUPPORT
   SEARCH_MATCH
   NEW_MESSAGE
   LISTING_APPROVED
@@ -67,6 +69,17 @@ enum OfferStatus {
 }
 
 model User {
+  storeLogo String?
+  storeCover String?
+  storeHours String?
+  storeAbout String?
+  storePlan String @default("Standart")
+  storeLimit Int?
+  storeFeatured Boolean @default(false)
+  drafts Draft[]
+  tickets Ticket[]
+  ignored Block[] @relation("blocking")
+  ignoredBy Block[] @relation("blocked")
   searches SavedSearch[]
   following StoreFollow[] @relation("Following")
   followers StoreFollow[] @relation("Followers")
@@ -172,6 +185,7 @@ model Category {
 }
 
 model Listing {
+  prices PublicPrice[]
   publishedPrice Decimal? @db.Decimal(12,2)
   riskReason String?
   promotion String?
@@ -348,6 +362,9 @@ model Review {
 }
 
 model Offer {
+  sellerTurn Boolean @default(true)
+  rounds Json @default("[]")
+  revision Int @default(0)
   id        String      @id @default(uuid())
   listingId String
   listing   Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
@@ -420,4 +437,39 @@ model SavedSearch {
   enabled Boolean @default(true)
   createdAt DateTime @default(now())
   @@unique([userId,query])
+}
+
+model PublicPrice {
+ id String @id @default(uuid())
+ listingId String
+ listing Listing @relation(fields:[listingId],references:[id],onDelete:Cascade)
+ amount Decimal @db.Decimal(12,2)
+ createdAt DateTime @default(now())
+ @@index([listingId,createdAt])
+}
+model Draft {
+ id String @id @default(uuid())
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ data Json
+ updatedAt DateTime @updatedAt
+ @@index([userId])
+}
+model Block {
+ ownerId String
+ targetId String
+ owner User @relation("blocking",fields:[ownerId],references:[id],onDelete:Cascade)
+ target User @relation("blocked",fields:[targetId],references:[id],onDelete:Cascade)
+ @@id([ownerId,targetId])
+}
+model Ticket {
+ id String @id @default(uuid())
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ subject String
+ body String
+ answer String?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([userId])
 }

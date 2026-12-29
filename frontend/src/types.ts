@@ -92,6 +92,7 @@ export type Listing = {
 
 export type Settings = {
   staging?:boolean; emailEnabled?:boolean; smsEnabled?:boolean;
+  maintenance?:boolean;
   siteName: string;
   logoUrl: string;
   faviconUrl: string;

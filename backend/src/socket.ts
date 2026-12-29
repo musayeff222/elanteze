@@ -1,3 +1,4 @@
+import {contact} from "./services/market";
 import http from "http";
 import { Server } from "socket.io";
 import { config } from "./config";
@@ -66,13 +67,16 @@ export function initSocket(server: http.Server) {
       socket.leave(`conversation:${conversationId}`);
     });
 
-    socket.on("typing:start", (conversationId: string) => {
-      socket.to(`conversation:${conversationId}`).emit("typing", { conversationId, userId, typing: true });
-    });
-
-    socket.on("typing:stop", (conversationId: string) => {
-      socket.to(`conversation:${conversationId}`).emit("typing", { conversationId, userId, typing: false });
-    });
+    for(const typing of [true,false]){
+      socket.on(typing?"typing:start":"typing:stop",async(conversationId:string)=>{
+        if(!socket.rooms.has("conversation:"+conversationId))return;
+        try{
+          const c=await prisma.conversation.findUniqueOrThrow({where:{id:conversationId}});
+          await contact(userId,c.buyerId===userId?c.sellerId:c.buyerId);
+          socket.to("conversation:"+conversationId).emit("typing",{conversationId,userId,typing});
+        }catch{return}
+      });
+    }
 
     socket.on("disconnect", async () => {
       markOffline(userId);

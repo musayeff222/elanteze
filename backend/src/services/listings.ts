@@ -1,3 +1,4 @@
+import {monthStart} from "./market";
 import { screen } from "./screen";
 import { ItemCondition, ListingStatus, Prisma } from "@prisma/client";
 import { publicListing } from "./visibility";
@@ -132,7 +133,11 @@ export async function createListing(
 
   const riskReason=await screen(userId,input.title,input.description,input.price,input.phone);
   const status: ListingStatus = !riskReason && settings.autoApproveListings === "true" && (user?.emailVerified || user?.phoneVerified) ? "ACTIVE" : "PENDING";
-  const created = await prisma.listing.create({
+  return prisma.$transaction(async tx=>{
+  const [account]=await tx.$queryRaw<{storeName:string|null;storeLimit:number|null}[]>`SELECT "storeName","storeLimit" FROM "User" WHERE id=${userId} FOR UPDATE`;
+  if(account?.storeName && account.storeLimit!==null && await tx.listing.count({where:{userId,createdAt:{gte:monthStart()}}})>=account.storeLimit)
+    throw new HttpError(409,"Aylıq mağaza elan limiti dolub");
+  const created = await tx.listing.create({
     data: {
       title: sanitizeText(input.title),
       slug: `tmp-${cryptoRandom()}`,
@@ -173,12 +178,13 @@ export async function createListing(
     user?.lastName,
   ]);
 
-  const listing = await prisma.listing.update({
+  const listing = await tx.listing.update({
     where: { id: created.id },
     data: { slug, searchText },
     include: favoriteInclude(userId),
   });
   return serializeListing(listing as ListingRecord, { showPhone: true, ownerView: true });
+  });
 }
 
 function cryptoRandom() {

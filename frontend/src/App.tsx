@@ -1,3 +1,4 @@
+import {Directory,Support} from "./pages/Market";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ReactNode, Suspense, lazy } from "react";
 const AdminLoginPage = lazy(() => import("./admin/AdminLogin").then(module => ({default:module.AdminLoginPage})));
@@ -51,6 +52,8 @@ export function App() {
     <Suspense fallback={<FullSpinner />}><Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="magazalar" element={<Directory/>}/>
+        <Route path="destek" element={<Guard><Support/></Guard>}/>
         <Route path="axtaris" element={<SearchPage />} />
         <Route path="kateqoriya/:slug" element={<SearchPage />} />
         <Route path="elan/:slug" element={<ListingPage />} />
@@ -75,6 +78,7 @@ export function App() {
       </Route>
       <Route path="admin/giris" element={<AdminLoginPage />} />
       <Route path="admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
+        <Route path="destek" element={<Support admin/>}/>
         <Route index element={<AdminDashboard />} />
         <Route path="istifadeciler" element={<AdminUsersPage />} />
         <Route path="istifadeciler/:id" element={<AdminUserDetailPage />} />

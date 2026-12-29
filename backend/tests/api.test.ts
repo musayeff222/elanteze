@@ -346,3 +346,67 @@ it("banner, jurnal və dövr statistikası",async()=>{
   expect((await adminAgent.get("/api/admin/insights?days=7")).body.current.listings).toBeGreaterThan(0);
   expect((await buyerAgent.get("/api/admin/insights")).status).toBe(403);
 });
+
+const market="/api/market";
+it("mağaza vitrini və aylıq limit",async()=>{
+ const seller=await prisma.user.findUniqueOrThrow({where:{email:userEmail}});
+ const plan=market+"/plan/"+seller.id;
+ expect((await buyerAgent.patch(plan).send({})).status).toBe(403);
+ expect((await adminAgent.patch(plan).send({storePlan:"Plus",storeLimit:1,storeFeatured:true})).status).toBe(200);
+ expect((await buyerAgent.patch(market+"/mine").send({storeAbout:"Test",storeHours:"09-18",storeLogo:null,storeCover:null})).status).toBe(200);
+ expect((await request(app).get(market+"/shops")).body.items[0].storeHours).toBe("09-18");
+ const image=await prisma.listingImage.findFirstOrThrow({where:{listingId}});
+ const created=await buyerAgent.post("/api/listings").send({title:"Yeni telefon modeli",description:"Mağazanın yeni mobil telefon modeli",price:200,phone:"+994501112233",condition:"GOOD",categoryId,cityId,districtId,images:[{url:image.url,thumbnailUrl:image.thumbnailUrl,isCover:true}]});
+ expect(created.status).toBe(409);
+});
+it("qaralama sahibinə məxsusdur",async()=>{
+ const draft={title:"Sınaq",description:"",condition:"GOOD",price:"",brand:"",phone:"",categoryId:"",subcategoryId:"",cityId:"",districtId:"",videoUrl:"",images:[]};
+ const row=await buyerAgent.put(market+"/drafts/new").send(draft);
+ expect(row.status).toBe(200);
+ expect((await adminAgent.get(market+"/drafts")).body.items).toHaveLength(0);
+ expect((await adminAgent.put(market+"/drafts/"+row.body.id).send(draft)).status).toBe(404);
+ expect((await buyerAgent.delete(market+"/drafts/"+row.body.id)).status).toBe(200);
+});
+it("qarşı təkliflər, növbə və bloklama",async()=>{
+ const sent=await adminAgent.post("/api/offers").send({listingId,amount:71});
+ expect(sent.status).toBe(201);
+ const path="/api/offers/"+sent.body.offer.id;
+ expect((await buyerAgent.patch(path).send({status:"COUNTER",revision:0,amount:89})).status).toBe(200);
+ expect((await buyerAgent.patch(path).send({status:"ACCEPTED",revision:1})).status).toBe(403);
+ expect((await adminAgent.patch(path).send({status:"COUNTER",revision:1,amount:80})).status).toBe(200);
+ expect((await buyerAgent.patch(path).send({status:"ACCEPTED",revision:0})).status).toBe(409);
+ expect((await buyerAgent.patch(path).send({status:"ACCEPTED",revision:2})).status).toBe(200);
+ const block=market+"/blocks/"+sent.body.offer.buyerId;
+ const conv=await adminAgent.post("/api/conversations").send({listingId});
+ expect((await buyerAgent.put(block)).status).toBe(200);
+ expect((await adminAgent.post("/api/messages").send({conversationId:conv.body.conversationId,body:"test"})).status).toBe(403);
+ expect((await adminAgent.post("/api/offers").send({listingId,amount:73})).status).toBe(403);
+ expect((await buyerAgent.delete(block)).status).toBe(200);
+});
+it("qiymət tarixçəsi və yenilənmə",async()=>{
+ const path=market+"/renew/"+listingId;
+ const prices=await request(app).get(market+"/prices/"+listingId);
+ expect(prices.body.items.map((p:any)=>p.amount)).toEqual([95,85,100]);
+ expect((await buyerAgent.post(path)).status).toBe(409);
+ await prisma.listing.update({where:{id:listingId},data:{status:"EXPIRED"}});
+ expect((await adminAgent.post(path)).status).toBe(409);
+ expect((await buyerAgent.post(path)).status).toBe(200);
+ expect((await prisma.listing.findUniqueOrThrow({where:{id:listingId}})).status).toBe("PENDING");
+});
+it("dəstək, elanlar və texniki rejim",async()=>{
+ const ticket=await buyerAgent.post(market+"/tickets").send({subject:"Test",body:"Yardım lazımdır"});
+ expect((await buyerAgent.get(market+"/queue")).status).toBe(403);
+ expect((await adminAgent.patch(market+"/queue/"+ticket.body.id).send({answer:"Hazırdır"})).status).toBe(200);
+ expect((await buyerAgent.get(market+"/tickets")).body.items[0].answer).toBe("Hazırdır");
+ const announcement={title:"Xəbər",body:"Test",shops:true};
+ expect((await buyerAgent.post(market+"/announce").send(announcement)).status).toBe(403);
+ expect((await adminAgent.post(market+"/announce").send(announcement)).body.count).toBe(1);
+ const path=market+"/maintenance";
+ expect((await buyerAgent.put(path).send({enabled:true})).status).toBe(403);
+ try{
+ expect((await adminAgent.put(path).send({enabled:true})).status).toBe(200);
+ expect((await request(app).get("/api/home")).status).toBe(503);
+ expect((await adminAgent.get("/api/home")).status).toBe(200);
+ }finally{await adminAgent.put(path).send({enabled:false})}
+ expect((await request(app).get("/api/home")).status).toBe(200);
+});

@@ -1,0 +1,312 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../lib/prisma";
+import { HttpError } from "../lib/errors";
+import { asyncHandler as run } from "../middleware/asyncHandler";
+import { requireAuth, requireRole, requireVerified } from "../middleware/auth";
+import { audit, notify } from "../services/notify";
+import { monthStart } from "../services/market";
+import { publicListing } from "../services/visibility";
+import { isManagedUpload } from "../lib/media";
+import { config } from "../config";
+
+export const market = Router();
+const admin = requireRole("ADMIN", "SUPER_ADMIN");
+const staff = requireRole("MODERATOR", "ADMIN", "SUPER_ADMIN");
+const visible = { storeName: { not: null }, isBlocked: false, deletedAt: null };
+const showcase = {
+  id: true,
+  storeName: true,
+  storeAbout: true,
+  storeHours: true,
+  storeCover: true,
+  storeLogo: true,
+  storeFeatured: true,
+  trustedSeller: true,
+  avatarUrl: true,
+  city: { select: { name: true } },
+};
+const plan = { storeName: true, storePlan: true, storeLimit: true, storeFeatured: true };
+market.get(
+  "/shops",
+  run(async (req, res) => {
+    const q = String(req.query.q || "")
+      .trim()
+      .slice(0, 80);
+    const page = Math.max(1, Math.min(100000, Number.parseInt(String(req.query.page)) || 1));
+    const where = { ...visible, storeName: { not: null, contains: q, mode: "insensitive" as const } };
+    const [items, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        select: {
+          ...showcase,
+          _count: { select: { listings: { where: { status: "ACTIVE", expiresAt: { gt: new Date() } } } } },
+        },
+        take: 24,
+        skip: (page - 1) * 24,
+        orderBy: [{ storeFeatured: "desc" }, { storeName: "asc" }, { id: "asc" }],
+      }),
+      prisma.user.count({ where }),
+    ]);
+    res.json({ items, pages: Math.ceil(total / 24) });
+  }),
+);
+market.get(
+  "/shops/:id",
+  run(async (req, res) => {
+    const shop = await prisma.user.findFirst({ where: { ...visible, id: req.params.id }, select: showcase });
+    if (!shop) throw new HttpError(404, "Mağaza tapılmadı");
+    res.json(shop);
+  }),
+);
+market.get(
+  "/prices/:id",
+  run(async (req, res) => {
+    const prices = await prisma.publicPrice.findMany({
+      where: { listingId: req.params.id, listing: publicListing() },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+    res.json({ items: prices.map((p) => ({ ...p, amount: Number(p.amount) })) });
+  }),
+);
+market.use(requireAuth);
+market.get(
+  "/mine",
+  run(async (req, res) => {
+    const id = req.user!.id;
+    const store = await prisma.user.findFirst({ where: { id, ...visible }, select: { ...showcase, ...plan } });
+    const used = store
+      ? await prisma.listing.count({ where: { userId: id, createdAt: { gte: monthStart() } } })
+      : 0;
+    res.json({ store, used });
+  }),
+);
+const media = z
+  .string()
+  .refine((v) => isManagedUpload(v, "image"))
+  .nullable();
+market.patch(
+  "/mine",
+  run(async (req, res) => {
+    const data = z
+      .object({
+        storeHours: z.string().trim().max(160),
+        storeAbout: z.string().trim().max(1200),
+        storeLogo: media,
+        storeCover: media,
+      })
+      .strict()
+      .parse(req.body);
+    const result = await prisma.user.updateMany({ where: { id: req.user!.id, ...visible }, data });
+    if (!result.count) throw new HttpError(403, "Mağaza statusu tələb olunur");
+    res.json({ ok: true });
+  }),
+);
+market.get(
+  "/plan/:id",
+  admin,
+  run(async (req, res) => {
+    res.json(await prisma.user.findUnique({ where: { id: req.params.id }, select: plan }));
+  }),
+);
+market.patch(
+  "/plan/:id",
+  admin,
+  run(async (req, res) => {
+    const data = z
+      .object({
+        storePlan: z.string().trim().min(2).max(50),
+        storeLimit: z.number().int().min(1).max(100000).nullable(),
+        storeFeatured: z.boolean(),
+      })
+      .strict()
+      .parse(req.body);
+    const result = await prisma.user.updateMany({ where: { id: req.params.id, storeName: { not: null } }, data });
+    if (!result.count) throw new HttpError(404, "Mağaza tapılmadı");
+    await audit({
+      actorId: req.user!.id,
+      entity: "User",
+      entityId: req.params.id,
+      action: "STORE_PLAN",
+      meta: data,
+    });
+    res.json({ ok: true });
+  }),
+);
+market.post(
+  "/renew/:id",
+  requireVerified,
+  run(async (req, res) => {
+    const changed = await prisma.listing.updateMany({
+      where: {
+        id: req.params.id,
+        userId: req.user!.id,
+        OR: [{ status: "EXPIRED" }, { status: "ACTIVE", expiresAt: { lte: new Date() } }],
+      },
+      data: {
+        status: "PENDING",
+        expiresAt: new Date(Date.now() + config.listingTtlDays * 86400000),
+        expiryNotified: false,
+        rejectionReason: null,
+        isFeatured: false,
+        promotion: null,
+        promotionUntil: null,
+        requestedPromotion: null,
+        bumpedAt: new Date(),
+      },
+    });
+    if (!changed.count) throw new HttpError(409, "Yalnız müddəti bitmiş öz elanın yenilənə bilər");
+    res.json({ ok: true });
+  }),
+);
+const small = z.string().max(180);
+const draft = z.object({
+  title: small,
+  description: z.string().max(5000),
+  price: small,
+  condition: z.enum(["GOOD", "NEW", "LIKE_NEW", "FAIR", "FOR_PARTS"]),
+  brand: small,
+  phone: small,
+  categoryId: small,
+  subcategoryId: small,
+  cityId: small,
+  districtId: small,
+  videoUrl: z.string().refine((v) => !v || isManagedUpload(v, "video")),
+  images: z
+    .array(z.object({ url: media.unwrap(), thumbnailUrl: media.unwrap(), isCover: z.boolean().optional() }))
+    .max(10),
+});
+market.get(
+  "/drafts",
+  run(async (req, res) => {
+    const items = await prisma.draft.findMany({ where: { userId: req.user!.id }, orderBy: { updatedAt: "desc" } });
+    res.json({ items });
+  }),
+);
+market.put(
+  "/drafts/:id",
+  run(async (req, res) => {
+    const data = draft.parse(req.body),
+      userId = req.user!.id;
+    if (req.params.id === "new") {
+      if ((await prisma.draft.count({ where: { userId } })) >= 30)
+        throw new HttpError(409, "Ən çox 30 qaralama saxlaya bilərsiniz");
+      res.json(await prisma.draft.create({ data: { userId, data } }));
+      return;
+    }
+    const id = req.params.id;
+    if (!(await prisma.draft.updateMany({ where: { id, userId }, data: { data } })).count)
+      throw new HttpError(404, "Qaralama tapılmadı");
+    res.json({ id });
+  }),
+);
+market.delete(
+  "/drafts/:id",
+  run(async (req, res) => {
+    await prisma.draft.deleteMany({ where: { id: req.params.id, userId: req.user!.id } });
+    res.json({ ok: true });
+  }),
+);
+market.get(
+  "/blocks",
+  run(async (req, res) => {
+    const rows = await prisma.block.findMany({
+      where: { ownerId: req.user!.id },
+      select: { target: { select: { id: true, firstName: true, lastName: true } } },
+    });
+    res.json({ items: rows.map((r) => r.target) });
+  }),
+);
+market.put(
+  "/blocks/:id",
+  run(async (req, res) => {
+    const ownerId = req.user!.id,
+      targetId = req.params.id;
+    if (ownerId === targetId || !(await prisma.user.count({ where: { id: targetId, deletedAt: null } })))
+      throw new HttpError(400, "İstifadəçi seçin");
+    await prisma.block.createMany({ data: [{ ownerId, targetId }], skipDuplicates: true });
+    res.json({ ok: true });
+  }),
+);
+market.delete(
+  "/blocks/:id",
+  run(async (req, res) => {
+    await prisma.block.deleteMany({ where: { ownerId: req.user!.id, targetId: req.params.id } });
+    res.json({ ok: true });
+  }),
+);
+const content = z.string().trim().min(2).max(2000);
+market.post(
+  "/tickets",
+  run(async (req, res) => {
+    const data = z.object({ subject: content.pipe(z.string().max(100)), body: content }).parse(req.body);
+    res.json(await prisma.ticket.create({ data: { userId: req.user!.id, ...data } }));
+  }),
+);
+market.get(
+  "/tickets",
+  run(async (req, res) => {
+    res.json({
+      items: await prisma.ticket.findMany({ where: { userId: req.user!.id }, orderBy: { updatedAt: "desc" } }),
+    });
+  }),
+);
+market.get(
+  "/queue",
+  staff,
+  run(async (req, res) => {
+    res.json({
+      items: await prisma.ticket.findMany({
+        include: { user: { select: { firstName: true, lastName: true } } },
+        orderBy: { updatedAt: "desc" },
+      }),
+    });
+  }),
+);
+market.patch(
+  "/queue/:id",
+  staff,
+  run(async (req, res) => {
+    const answer = content.parse(req.body.answer);
+    const ticket = await prisma.ticket.update({ where: { id: req.params.id }, data: { answer } });
+    await notify({
+      userId: ticket.userId,
+      type: "SUPPORT",
+      title: "Dəstək cavabı",
+      body: ticket.subject,
+      link: "/destek",
+    });
+    await audit({ actorId: req.user!.id, entity: "Ticket", entityId: ticket.id, action: "TICKET_REPLY" });
+    res.json({ ok: true });
+  }),
+);
+market.post(
+  "/announce",
+  admin,
+  run(async (req, res) => {
+    const { title, body, shops } = z
+      .object({ title: content.pipe(z.string().max(100)), body: content, shops: z.boolean() })
+      .parse(req.body);
+    const count = await prisma.$executeRaw`INSERT INTO "Notification" (id,"userId",type,title,body)
+ SELECT gen_random_uuid()::text,id,'ANNOUNCEMENT',${title},${body} FROM "User" WHERE "deletedAt" IS NULL AND NOT "isBlocked" AND id<>${req.user!.id} AND (NOT ${shops} OR "storeName" IS NOT NULL)`;
+    await audit({
+      actorId: req.user!.id,
+      entity: "Notification",
+      action: "ANNOUNCE",
+      meta: { title, count, shops },
+    });
+    res.json({ count });
+  }),
+);
+market.put(
+  "/maintenance",
+  admin,
+  run(async (req, res) => {
+    const value = String(z.boolean().parse(req.body.enabled));
+    const key = "maintenance";
+    await prisma.siteSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+    await audit({ actorId: req.user!.id, entity: "SiteSetting", action: "MAINTENANCE", meta: { value } });
+    res.json({ ok: true });
+  }),
+);

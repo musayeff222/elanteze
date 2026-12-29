@@ -1,3 +1,4 @@
+import {Storefront,BlockButton,Details} from "./Market";
 import { StoreFollow } from "../components/StoreFollow";
 import { t } from "../i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -158,6 +159,7 @@ export function ListingPage() {
             <span>{formatDate(listing.createdAt)}</span>
             <span className="inline-flex items-center gap-1"><Eye size={14} /> {listing.viewCount} baxış</span>
           </div>
+          <Details listing={listing}/>
           <p className="whitespace-pre-wrap text-sm leading-6">{listing.description}</p>
           <div className="grid gap-2 text-sm sm:grid-cols-2">
             <Info label={t("Vəziyyət")} value={conditionLabel[listing.condition]} />
@@ -266,7 +268,8 @@ export function SellerPage() {
   const seller = profile.data.user;
   return (
     <div className="space-y-6">
-      <Seo title={fullName(seller)} path={`/istifadeci/${id}`} />
+      {seller.storeName&&<Storefront id={id}/>}
+      <Seo title={seller.storeName||fullName(seller)} path={`/istifadeci/${id}`} />
       <div className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
         <span className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-brand-50 text-2xl font-bold">
           {seller.avatarUrl ? <img src={seller.avatarUrl} alt="" className="h-full w-full object-cover" /> : seller.firstName.slice(0, 1)}
@@ -275,6 +278,7 @@ export function SellerPage() {
           <h1 className="text-2xl font-extrabold">{seller.storeName||fullName(seller)}</h1>
           {seller.storeName && <><p>Mağaza · {fullName(seller)}</p><StoreFollow key={id} id={id}/></>}
           {seller.trustedSeller && <span className="font-bold text-brand-700">✓ Etibarlı satıcı</span>}
+          <BlockButton id={id}/>
           <p className="text-sm text-mist">{seller.bio}</p>
           <p className="mt-1 text-sm">{seller.city?.name} · üzv: {formatDate(seller.createdAt)} · reytinq {seller.rating || 0} ({seller.reviewCount || 0})</p>
           <p className="text-sm text-mist">{seller.activeListings || 0} aktiv elan · {seller.soldListings || 0} satılıb · {seller.isOnline ? "onlayn" : "oflayn"}</p>

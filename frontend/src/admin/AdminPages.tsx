@@ -1,3 +1,4 @@
+import {Plan} from "../pages/Market";
 import { ThemeSwitch } from "../components/MarketTools";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import {
@@ -77,6 +78,7 @@ export function AdminLayout() {
     ...(admin ? [{ to: "/admin/reyler", label: "Qiymətləndirmələr", icon: Star, end: false }] : []),
     { to: "/admin/yazismalar", label: "Yazışmalar", icon: MessageSquare, end: false },
     { to: "/admin/teklifler", label: "Təkliflər", icon: Tags, end: false },
+    {to:"/admin/destek",label:"Dəstək və idarəetmə",icon:MessageSquare,end:false},
     { to: "/admin/jurnal", label: "Jurnal", icon: ClipboardList, end: false },
     ...(user?.role === "SUPER_ADMIN" ? [{ to: "/admin/tenzimlemeler", label: "Tənzimləmələr", icon: Settings, end: false }] : []),
   ];
@@ -361,6 +363,7 @@ export function AdminUserDetailPage() {
           }}>Şəxsi profilə çevir</button>}
           <button type="button" className="rounded-xl bg-brand-50 p-2" onClick={()=>save({trustedSeller:!person.trustedSeller})}>{person.trustedSeller?"Etibar nişanını sil":"Etibarlı satıcı nişanı ver"}</button>
         </form>
+        {person.storeName&&<Plan id={person.id}/>}
         <p className="text-mist">{person.bio}</p>
         <p className="mt-2">E-poçt: {person.emailVerified ? "təsdiqli" : "təsdiqsiz"} · Telefon: {person.phoneVerified ? "təsdiqli" : "təsdiqsiz"}</p>
         <div className="mt-3 flex flex-wrap gap-2">

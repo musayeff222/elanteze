@@ -121,6 +121,7 @@ export function Layout() {
     /^\/elan\/[^/]+\/redakte/.test(next) ||
     next.startsWith("/mesajlar");
 
+  if(settings.maintenance&&!staff)return <main className="mx-auto max-w-lg p-8 text-center"><Logo/><h1 className="my-6 text-2xl font-bold">Texniki işlər gedir</h1><p>Bir az sonra yenidən cəhd edin.</p><button className="mt-6 text-brand-700" onClick={()=>window.location.reload()}>Yenilə</button></main>;
   return (
     <div className={inbox ? "inbox-layout" : "min-h-screen pb-20 md:pb-0"}>
       <header className="sticky top-0 z-40 border-b border-black/5 bg-white/90 backdrop-blur">
@@ -212,6 +213,7 @@ export function Layout() {
         </div>
         {hideCategories ? null : (
           <div className="container-app flex gap-2 overflow-x-auto pb-3">
+            <Link to="/magazalar" className="inline-flex shrink-0 items-center rounded-full bg-brand-700 px-4 py-1.5 text-sm font-bold text-white">Mağazalar</Link>
             {categories.map((category) => {
               const Icon = categoryIcon(category.icon);
               return (
@@ -293,6 +295,8 @@ export function Layout() {
             <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={t("Məhsul, marka və ya xidmət axtar...")} className="w-full rounded-2xl border px-4 py-3" />
           </form>
           <div className="mt-4 space-y-2 text-sm font-semibold">
+            <Link onClick={()=>setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/magazalar">Mağazalar</Link>
+            <Link onClick={()=>setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/destek">Dəstək mərkəzi</Link>
             <Link onClick={() => setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/favoriler">{t("Favorilər")}</Link>
             <Link onClick={() => setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/bildirisler">{t("Bildirişlər")}</Link>
             {user ? (
