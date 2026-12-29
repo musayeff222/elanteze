@@ -38,8 +38,8 @@ export function Spinner() {
 
 export function FullSpinner() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center">
-      <Spinner />
+    <div role="status" aria-label="Yüklənir" className="mx-auto grid min-h-[40vh] w-full max-w-6xl grid-cols-2 gap-4 p-4 motion-safe:animate-pulse md:grid-cols-4">
+      {[1,2,3,4].map(i=><div key={i}><div className="aspect-[4/3] rounded-2xl bg-brand-700/10"/><div className="my-3 h-4 w-3/4 rounded-full bg-brand-700/10"/><div className="h-3 w-1/2 rounded-full bg-brand-700/10"/></div>)}
     </div>
   );
 }
@@ -47,6 +47,7 @@ export function FullSpinner() {
 export function Empty({ title, text }: { title: string; text?: string }) {
   return (
     <div className="card px-6 py-14 text-center">
+      <svg aria-hidden="true" className="mx-auto mb-4 w-28 text-brand-700" viewBox="0 0 120 90"><circle cx="60" cy="44" r="43" fill="currentColor" opacity=".08"/><g fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round"><rect x="26" y="20" width="57" height="48" rx="8"/><path d="M38 34h26M38 45h13"/><circle cx="76" cy="56" r="15" fill="#fcda74"/><path d="m87 67 12 12"/></g></svg>
       <h3 className="text-lg font-semibold">{title}</h3>
       {text ? <p className="mt-2 text-sm text-mist">{text}</p> : null}
     </div>
@@ -85,3 +86,4 @@ export function Pagination({ page, pages, onPage }: { page: number; pages: numbe
     </div>
   );
 }
+

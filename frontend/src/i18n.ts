@@ -1,4 +1,107 @@
 const dictionary:Record<string,string[]> = {
+
+ "Cihazlar və bildirişlər": [
+  "Cihazlar ve bildirimler",
+  "Устройства и уведомления",
+  "Devices and notifications"
+ ],
+ "Bu cihaz": [
+  "Bu cihaz",
+  "Это устройство",
+  "This device"
+ ],
+ "Bütün cihazlardan çıxış edilsin?": [
+  "Tüm cihazlardan çıkılsın mı?",
+  "Выйти на всех устройствах?",
+  "Sign out everywhere?"
+ ],
+ "Bütün cihazlardan çıx": [
+  "Tüm cihazlardan çık",
+  "Выйти на всех устройствах",
+  "Sign out everywhere"
+ ],
+ "Saytdaxili bildirişlər": [
+  "Site içi bildirimler",
+  "Уведомления на сайте",
+  "In-app notifications"
+ ],
+ "Elanın müddəti bitir": [
+  "İlanın süresi doluyor",
+  "Срок объявления истекает",
+  "Listing expiring"
+ ],
+ "Statistika və komanda": [
+  "İstatistik ve ekip",
+  "Статистика и команда",
+  "Statistics and team"
+ ],
+ "Nömrə açılışı": [
+  "Telefon gösterimi",
+  "Показы номера",
+  "Phone reveals"
+ ],
+ "Kopyala": [
+  "Kopyala",
+  "Копировать",
+  "Copy"
+ ],
+ "Gizlət": [
+  "Gizle",
+  "Скрыть",
+  "Hide"
+ ],
+ "Təsdiqə göndər": [
+  "Onaya gönder",
+  "Отправить на проверку",
+  "Submit for review"
+ ],
+ "Təsdiqlənmiş mağaza": [
+  "Doğrulanmış mağaza",
+  "Проверенный магазин",
+  "Verified store"
+ ],
+ "Mağaza tətildədir": [
+  "Mağaza tatilde",
+  "Магазин в отпуске",
+  "Store on holiday"
+ ],
+ "Tətil rejimi": [
+  "Tatil modu",
+  "Режим отпуска",
+  "Holiday mode"
+ ],
+ "Mağazalar": [
+  "Mağazalar",
+  "Магазины",
+  "Stores"
+ ],
+ "Mağaza axtar": [
+  "Mağaza ara",
+  "Найти магазин",
+  "Find a store"
+ ],
+ "Dəstək mərkəzi": [
+  "Destek merkezi",
+  "Центр поддержки",
+  "Support centre"
+ ],
+ "Qaralamalar": [
+  "Taslaklar",
+  "Черновики",
+  "Drafts"
+ ],
+ "ALVER-i telefona quraşdır": [
+  "ALVER’i telefona yükle",
+  "Установить ALVER",
+  "Install ALVER"
+ ],
+ "Dəstək və idarəetmə": [
+  "Destek ve yönetim",
+  "Поддержка и управление",
+  "Support and administration"
+ ]
+,
+
  "Seçin":["Seçin", "Выбрать", "Select"],
  "Şifrəni dəyiş":["Şifreyi değiştir", "Изменить пароль", "Change password"],
  "Cari şifrə":["Mevcut şifre", "Текущий пароль", "Current password"],

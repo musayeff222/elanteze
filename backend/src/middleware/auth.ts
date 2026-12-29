@@ -9,8 +9,13 @@ async function loadUser(req: Request) {
   if (!token) return null;
   try {
     const payload = verifyAccessToken(token);
-    const user = await prisma.user.findUnique({
-      where: { id: payload.sub },
+    if (!payload.sid) return null;
+    const user = await prisma.user.findFirst({
+      where: {
+        id: payload.sub,
+        OR: [{ suspendedUntil: null }, { suspendedUntil: { lte: new Date() } }],
+        refreshTokens: { some: { id: payload.sid, revoked: false, expiresAt: { gt: new Date() } } },
+      },
       select: {
         id: true,
         role: true,

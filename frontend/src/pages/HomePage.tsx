@@ -10,6 +10,7 @@ import { categoryIcon } from "../labels";
 import { Category, City, Listing } from "../types";
 
 type HomeData = {
+  hidden:string[];
   latest: Listing[];
   popular: Listing[];
   recommended: Listing[];
@@ -59,9 +60,15 @@ export function HomePage() {
         <p className="text-sm text-white/80">{t("Yaxınlıqdakı elanlar")}</p>
         <h1 className="mt-2 max-w-xl text-3xl font-extrabold leading-tight md:text-5xl">{t("Al, sat, yazış. Hamısı bir yerdə.")}</h1>
         <p className="mt-3 max-w-lg text-white/85">{t("Telefon, elektronika, avtomobil və ev əşyaları. Satıcı ilə birbaşa mesajlaş.")}</p>
+        <form action="/axtaris" className="relative mt-5 flex max-w-xl gap-2 rounded-2xl bg-white p-1.5 shadow-lg">
+          <input name="q" aria-label={t("Axtar")} placeholder={t("Məhsul, marka və ya xidmət axtar...")} className="min-w-0 flex-1 rounded-xl bg-white px-3 text-base text-ink outline-none focus:ring-2 focus:ring-amber-400"/>
+          {city&&<input name="seher" value={city} type="hidden"/>}
+          <button className="rounded-xl bg-brand-800 px-4 py-3 text-sm font-bold text-white">{t("Axtar")}</button>
+        </form>
         <Link to="/elan-yerlesdir" className="mt-6 inline-flex rounded-full bg-ambercta px-5 py-3 text-sm font-bold text-ink">
           {t("Elan yerləşdir")}
         </Link>
+        <Link to="/magazalar" className="ml-3 inline-block py-3 text-sm font-semibold">{t("Mağazalar")}</Link>
         <Link className="ml-3 inline-block py-3 text-sm font-semibold underline underline-offset-4" to="/axtaris">{t("Bütün elanlar →")}</Link>
       </section>
 
@@ -100,11 +107,11 @@ export function HomePage() {
         </div>
       </section>
 
-      {data.recommended.some(i=>i.promotion==="PREMIUM") && <Section title={t("Premium elanlar")} items={data.recommended.filter(i=>i.promotion==="PREMIUM")}/>}
-      <Section title={t("Tövsiyə olunan elanlar")} items={data.recommended.filter(i=>i.promotion!=="PREMIUM")} />
-      <Section title={t("Son elanlar")} items={data.latest} />
-      <Section title={t("Populyar elanlar")} items={data.popular} />
-      {seen.length>0 && recent.data?.items.length ? <div>
+      {!data.hidden?.includes("premium")&&data.recommended.some(i=>i.promotion==="PREMIUM") && <Section title={t("Premium elanlar")} items={data.recommended.filter(i=>i.promotion==="PREMIUM")}/>}
+      {!data.hidden?.includes("recommended")&&<Section title={t("Tövsiyə olunan elanlar")} items={data.recommended.filter(i=>i.promotion!=="PREMIUM")} />}
+      {!data.hidden?.includes("latest")&&<Section title={t("Son elanlar")} items={data.latest} />}
+      {!data.hidden?.includes("popular")&&<Section title={t("Populyar elanlar")} items={data.popular} />}
+      {!data.hidden?.includes("recent")&&seen.length>0 && recent.data?.items.length ? <div>
         <button type="button" className="float-right py-1 text-sm text-brand-700" onClick={()=>{localStorage.removeItem("alver_seen");setSeen([])}}>{t("Tarixçəni sil")}</button>
         <Section title={t("Son baxdıqların")} items={recent.data.items}/>
       </div>:null}

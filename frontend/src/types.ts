@@ -70,6 +70,7 @@ export type Listing = {
   phone?: string;
   phoneMasked?: string;
   viewCount: number;
+  calls?:number; selfHidden?:boolean;
   isFeatured?: boolean;
   _count?:{favorites:number; conversations:number; offers:number};
   promotion?:string|null;
@@ -91,7 +92,7 @@ export type Listing = {
 };
 
 export type Settings = {
-  staging?:boolean; emailEnabled?:boolean; smsEnabled?:boolean;
+  googleEnabled?:boolean; staging?:boolean; emailEnabled?:boolean; smsEnabled?:boolean;
   maintenance?:boolean;
   siteName: string;
   logoUrl: string;

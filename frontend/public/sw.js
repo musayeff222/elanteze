@@ -18,3 +18,17 @@ self.addEventListener("fetch", (event) => {
     ),
   );
 });
+
+self.addEventListener("push", (event) => {
+  event.waitUntil(
+    self.registration.showNotification("ALVER", {
+      body: "Yeni bildirişiniz var",
+      icon: "/app-192.png",
+      tag: "alver-inbox",
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("/bildirisler"));
+});

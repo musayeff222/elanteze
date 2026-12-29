@@ -105,7 +105,7 @@ function ListingEditor({initialId}:{initialId:string}) {
         continue;
       }
       try {
-        const saved = await uploadFile("/api/uploads/image", file);
+        const saved = await uploadFile("/api/uploads/image?listing=1", file);
         setImages((prev) => [
           ...prev,
           { localId: saved.url, url: saved.url, thumbnailUrl: saved.thumbnailUrl || saved.url, isCover: prev.length === 0 },

@@ -15,7 +15,8 @@ import { errorHandler, notFound } from "./middleware/error";
 import { openApiDocument } from "./openapi";
 import { apiRouter } from "./routes";
 
-export function createApp() {
+import {preview} from "./services/preview";
+export function createApp(shell?: string) {
   const app = express();
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
@@ -100,7 +101,19 @@ export function createApp() {
       next();
     }));
   }
+  app.get("/api/jobs/expiry",asyncHandler(async(req,res)=>{
+    if(!process.env.CRON_SECRET||req.get("authorization")!=="Bearer "+process.env.CRON_SECRET)return res.sendStatus(403);
+    await (await import("./services/listings")).runExpiryJob();
+    res.set("Cache-Control","no-store").json({ok:true});
+  }));
   app.use("/api", apiRouter);
+  if(shell || process.env.SERVE_FRONTEND==="true"){
+    const page=shell||fs.readFileSync(path.resolve(process.env.FRONTEND_DIST||"../frontend/dist","index.html"),"utf8");
+    app.get("/elan/:slug",asyncHandler(async(req,res)=>{
+      const result=await preview(req.params.slug,page);
+      res.set("Cache-Control","private, no-store").status(result.status).type("html").send(result.html);
+    }));
+  }
   if (process.env.SERVE_FRONTEND === "true") {
     const frontendDir = path.resolve(process.env.FRONTEND_DIST || "../frontend/dist");
     if (!fs.existsSync(path.join(frontendDir, "index.html"))) throw new Error("Frontend build not found");

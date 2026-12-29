@@ -16,6 +16,7 @@ const staff = requireRole("MODERATOR", "ADMIN", "SUPER_ADMIN");
 const visible = { storeName: { not: null }, isBlocked: false, deletedAt: null };
 const showcase = {
   id: true,
+  storeSlug:true, vacation:true,
   storeName: true,
   storeAbout: true,
   storeHours: true,
@@ -51,6 +52,11 @@ market.get(
     res.json({ items, pages: Math.ceil(total / 24) });
   }),
 );
+market.get("/slug/:slug",run(async(req,res)=>{
+ const store=await prisma.user.findFirst({where:{...visible,storeSlug:req.params.slug},select:{id:true}});
+ if(!store) throw new HttpError(404,"Mağaza tapılmadı");
+ res.json(store);
+}));
 market.get(
   "/shops/:id",
   run(async (req, res) => {
@@ -70,6 +76,9 @@ market.get(
     res.json({ items: prices.map((p) => ({ ...p, amount: Number(p.amount) })) });
   }),
 );
+market.get("/categories/:id",run(async(req,res)=>{
+ res.json(await prisma.category.findMany({where:{listings:{some:{...publicListing(),userId:req.params.id,user:{storeName:{not:null},deletedAt:null,isBlocked:false}}}},select:{slug:true,name:true}}));
+}));
 market.use(requireAuth);
 market.get(
   "/mine",
@@ -91,6 +100,8 @@ market.patch(
   run(async (req, res) => {
     const data = z
       .object({
+        storeSlug:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).min(3).max(60).nullable().optional(),
+        vacation:z.boolean().optional(),
         storeHours: z.string().trim().max(160),
         storeAbout: z.string().trim().max(1200),
         storeLogo: media,
@@ -161,7 +172,7 @@ market.post(
   }),
 );
 const small = z.string().max(180);
-const draft = z.object({
+export const draft = z.object({
   title: small,
   description: z.string().max(5000),
   price: small,
@@ -268,6 +279,7 @@ market.patch(
   "/queue/:id",
   staff,
   run(async (req, res) => {
+    if(req.user!.role==="MODERATOR" && await prisma.user.count({where:{id:req.user!.id,reviewOnly:true}})) throw new HttpError(403,"Yalnız baxış icazəsi");
     const answer = content.parse(req.body.answer);
     const ticket = await prisma.ticket.update({ where: { id: req.params.id }, data: { answer } });
     await notify({

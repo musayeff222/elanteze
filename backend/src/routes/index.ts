@@ -1,3 +1,4 @@
+import { toolsRouter } from "./tools";
 import { market } from "./market";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
@@ -35,7 +36,7 @@ apiRouter.use(
   }),
 );
 apiRouter.use("/auth", authRouter);
-apiRouter.use("/market", market);
+apiRouter.use("/market", market, toolsRouter);
 apiRouter.use("/listings", listingRouter);
 apiRouter.use("/favorites", favoriteRouter);
 apiRouter.use("/messages", messageRouter);

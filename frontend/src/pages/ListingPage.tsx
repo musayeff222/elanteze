@@ -21,6 +21,7 @@ export function ListingPage() {
   const { push } = useToast();
   const navigate = useNavigate();
   const client = useQueryClient();
+  const [zoom,setZoom]=useState(false);
   const [photo, setPhoto] = useState(0);
   const [phone, setPhone] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
@@ -41,7 +42,7 @@ export function ListingPage() {
     queryFn: () => api<{ items: Listing[] }>(`/api/listings/${slug}/similar`),
   });
 
-  useEffect(()=>{setRating(0);setPhone("");setPhoto(0);setReportOpen(false);setOfferOpen(false)},[slug,user?.id]);
+  useEffect(()=>{setZoom(false);setRating(0);setPhone("");setPhoto(0);setReportOpen(false);setOfferOpen(false)},[slug,user?.id]);
   useEffect(()=>{
     const item=query.data?.listing;
     if (!item || item.status!=="ACTIVE") return;
@@ -137,8 +138,13 @@ export function ListingPage() {
       <Seo title={listing.title} description={listing.description?.slice(0, 160)} image={active?.url} path={`/elan/${listing.slug}`} />
       <div className="space-y-4">
         <div className="card overflow-hidden">
-          <div className="aspect-[4/3] bg-brand-50">
-            {active ? <img src={active.url} alt={listing.title} className="h-full w-full object-cover" /> : null}
+          <div className="relative aspect-[4/3] bg-brand-50">
+            {active&&<button className="absolute inset-0 cursor-zoom-in" onClick={()=>setZoom(true)} aria-label="Şəkli böyüt"><span className="absolute bottom-3 right-3 rounded-full bg-black/65 px-3 py-1 text-xs text-white">{photo+1} / {images.length}　⤢</span></button>}
+            {zoom&&active&&<dialog className="m-auto w-full max-w-5xl rounded-2xl bg-black p-0 text-white backdrop:bg-black/75" ref={d=>{if(d&&!d.open)d.showModal()}} onClose={()=>setZoom(false)}>
+              <img alt={listing.title} src={active.url} className="max-h-[76vh] w-full object-contain"/>
+              <div className="flex items-center justify-between p-3"><button className="p-3" onClick={()=>setPhoto((photo+images.length-1)%images.length)}>←</button><button className="p-3" onClick={()=>setZoom(false)}>{photo+1}/{images.length} · {t("Bağla")} ×</button><button className="p-3" onClick={()=>setPhoto((photo+1)%images.length)}>→</button></div>
+            </dialog>}
+            {active ? <img src={active.url} alt={listing.title} className="h-full w-full object-contain" /> : null}
           </div>
           {images.length > 1 ? (
             <div className="flex gap-2 overflow-x-auto p-3">
@@ -254,22 +260,27 @@ function Info({ label, value }: { label: string; value: string }) {
 }
 
 export function SellerPage() {
-  const { id = "" } = useParams();
+  const { id:direct,handle } = useParams();
+  const lookup=useQuery({queryKey:["shop-slug",handle],enabled:!!handle,queryFn:()=>api<{id:string}>("/api/market/slug/"+handle)});
+  const id=direct||lookup.data?.id||"";
+  const [category,setCategory]=useState("");
+  const categories=useQuery({queryKey:["shop-categories",id],enabled:!!id,queryFn:()=>api<{name:string;slug:string}[]>("/api/market/categories/"+id)});
   const [tab, setTab] = useState<"ACTIVE" | "SOLD">("ACTIVE");
   const [page,setPage]=useState(1);
-  useEffect(()=>setPage(1),[tab,id]);
-  const profile = useQuery({ queryKey: ["seller", id], queryFn: () => api<{ user: Listing["user"] }>(`/api/users/${id}`) });
+  useEffect(()=>setPage(1),[tab,id,category]);
+  useEffect(()=>setCategory(""),[id]);
+  const profile = useQuery({ enabled:!!id,queryKey: ["seller", id], queryFn: () => api<{ user: Listing["user"] }>(`/api/users/${id}`) });
   const listings = useQuery({
-    queryKey: ["seller-listings", id, tab,page],
-    queryFn: () => api<{ items: Listing[]; pages:number }>(`/api/users/${id}/listings?status=${tab}&page=${page}`),
+    enabled:!!id,queryKey: ["seller-listings", id, tab,page,category],
+    queryFn: () => api<{ items: Listing[]; pages:number }>(`/api/users/${id}/listings?status=${tab}&page=${page}&category=${encodeURIComponent(category)}`),
   });
-  if (profile.isLoading) return <FullSpinner />;
+  if (lookup.isLoading||profile.isLoading) return <FullSpinner />;
   if (!profile.data?.user) return <p>İstifadəçi tapılmadı.</p>;
   const seller = profile.data.user;
   return (
     <div className="space-y-6">
       {seller.storeName&&<Storefront id={id}/>}
-      <Seo title={seller.storeName||fullName(seller)} path={`/istifadeci/${id}`} />
+      <Seo title={seller.storeName||fullName(seller)} path={handle?"/magaza/"+handle:`/istifadeci/${id}`} />
       <div className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
         <span className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-brand-50 text-2xl font-bold">
           {seller.avatarUrl ? <img src={seller.avatarUrl} alt="" className="h-full w-full object-cover" /> : seller.firstName.slice(0, 1)}
@@ -288,6 +299,7 @@ export function SellerPage() {
         <Button variant={tab === "ACTIVE" ? "primary" : "ghost"} type="button" onClick={() => setTab("ACTIVE")}>{t("Aktiv elanlar")}</Button>
         <Button variant={tab === "SOLD" ? "primary" : "ghost"} type="button" onClick={() => setTab("SOLD")}>{t("Satılmış elanlar")}</Button>
       </div>
+      {seller.storeName&&!!categories.data?.length&&<div className="flex flex-wrap gap-2">{[{slug:"",name:t("Hamısı")},...categories.data].map(c=><button key={c.slug} className={"rounded-full px-4 py-2 text-sm font-semibold "+(category===c.slug?"bg-brand-700 text-white":"bg-paper")} onClick={()=>setCategory(c.slug)}>{c.name}</button>)}</div>}
       <ListingGrid items={listings.data?.items || []} />
       {listings.data && <Pagination page={page} pages={listings.data.pages} onPage={setPage}/> }
 

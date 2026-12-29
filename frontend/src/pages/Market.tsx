@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { statusLabel } from "../labels";
 import { useState, FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,6 +38,9 @@ export function useAction() {
   return { busy, act };
 }
 type Shop = {
+  trustedSeller: boolean;
+  vacation: boolean;
+  storeSlug: string | null;
   id: string;
   storeName: string;
   storeAbout: string | null;
@@ -66,6 +71,10 @@ function Showcase({ shop }: { shop: Shop }) {
       </div>
       <div className="space-y-2 p-5 pt-9">
         <h2 className="text-xl font-bold">{shop.storeName}</h2>
+        {shop.trustedSeller && <p className="text-sm font-bold text-brand-700">✓ {t("Təsdiqlənmiş mağaza")}</p>}
+        {shop.vacation && (
+          <p className="rounded-xl bg-amber-100 p-2 text-sm text-amber-900">{t("Mağaza tətildədir")}</p>
+        )}
         {shop.storeHours && (
           <p className="flex items-center gap-2 text-sm">
             <Clock size={16} className="shrink-0" />
@@ -97,12 +106,12 @@ export function Directory() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold">Mağazalar</h1>
+        <h1 className="text-3xl font-extrabold">{t("Mağazalar")}</h1>
         <input
           type="search"
           className={inputClass + " max-w-sm"}
           value={q}
-          placeholder="Mağaza axtar"
+          placeholder={t("Mağaza axtar")}
           onChange={(e) => {
             setQ(e.target.value);
             setPage(1);
@@ -121,7 +130,7 @@ export function Directory() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {rows.data.items.map((shop) => (
-            <Link key={shop.id} to={"/istifadeci/" + shop.id}>
+            <Link key={shop.id} to={shop.storeSlug ? "/magaza/" + shop.storeSlug : "/istifadeci/" + shop.id}>
               <Showcase shop={shop} />
             </Link>
           ))}
@@ -191,10 +200,35 @@ function Customize({ s, used }: { s: Shop; used: number }) {
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          void act("/mine", "PATCH", { ...images, storeAbout: f.get("about"), storeHours: f.get("hours") });
+          void act("/mine", "PATCH", {
+            ...images,
+            storeSlug: String(f.get("slug")).trim().toLowerCase() || null,
+            vacation: f.has("vacation"),
+            storeAbout: f.get("about"),
+            storeHours: f.get("hours"),
+          });
         }}
       >
         <p className="text-sm text-mist">Limit hər ay Bakı vaxtı ilə yenilənir. Silinən elanlar da sayılır.</p>
+        <Field label="Mağaza ünvanı · /magaza/">
+          <input
+            name="slug"
+            minLength={3}
+            maxLength={60}
+            placeholder="neko-gold"
+            pattern="[a-z0-9]+(-[a-z0-9]+)*"
+            className={inputClass}
+            defaultValue={s.storeSlug || ""}
+          />
+        </Field>
+        {s.storeSlug && (
+          <Link className="block break-all text-brand-700" to={"/magaza/" + s.storeSlug}>
+            {location.origin}/magaza/{s.storeSlug}
+          </Link>
+        )}
+        <label className="block">
+          <input type="checkbox" name="vacation" defaultChecked={s.vacation} /> {t("Tətil rejimi")}
+        </label>
         {(["storeLogo", "storeCover"] as const).map((key) => (
           <div className="space-y-2" key={key}>
             <Field label={key === "storeLogo" ? "Loqo" : "Üzlük şəkli"}>
@@ -272,14 +306,18 @@ export function AccountExtras() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-4 text-sm font-semibold text-brand-700">
-        <Link to="/destek">Dəstək mərkəzi →</Link>
-        <Link to="/magazalar">Mağazalar →</Link>
+        <Link to="/destek">{t("Dəstək mərkəzi")} →</Link>
+        <Link to="/magazalar">{t("Mağazalar")} →</Link>
       </div>
       <InstallHelp />
+      <DevicePanel />
+      <Teams own={store.data?.store} />
       {store.data?.store && <Customize s={store.data.store} used={store.data.used} />}
       {!!drafts.data?.items.length && (
         <details className="card p-4">
-          <summary className="cursor-pointer font-bold">Qaralamalar · {drafts.data.items.length}</summary>
+          <summary className="cursor-pointer font-bold">
+            {t("Qaralamalar")} · {drafts.data.items.length}
+          </summary>
           {drafts.data.items.map((d) => (
             <div key={d.id} className="mt-3 flex justify-between gap-3 text-sm">
               <Link to={"/elan-yerlesdir?draft=" + d.id}>
@@ -399,10 +437,11 @@ export function Support({ admin = false }: { admin?: boolean }) {
     <div className="mx-auto max-w-3xl space-y-5">
       <h1 className="flex items-center gap-2 text-2xl font-bold">
         <LifeBuoy />
-        {admin ? "Dəstək və idarəetmə" : "Dəstək mərkəzi"}
+        {t(admin ? "Dəstək və idarəetmə" : "Dəstək mərkəzi")}
       </h1>
       {admin && user?.role !== "MODERATOR" && (
         <>
+          <Operations />
           <section className="card flex flex-wrap items-center justify-between gap-3 p-5">
             <strong>Texniki rejim · {settings.maintenance ? "aktiv" : "bağlı"}</strong>
             <Button
@@ -506,10 +545,371 @@ export function InstallHelp() {
   if (window.matchMedia("(display-mode: standalone)").matches) return null;
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer font-semibold text-brand-700">ALVER-i telefona quraşdır</summary>
+      <summary className="cursor-pointer font-semibold text-brand-700">{t("ALVER-i telefona quraşdır")}</summary>
       <p className="my-2">iPhone · Safari-də Paylaş → Əsas ekrana əlavə et</p>
       <p>Android · Chrome menyusu → Tətbiqi quraşdır və ya Əsas ekrana əlavə et</p>
       <p className="mt-2 text-mist">Elanlar və mesajlar üçün internet lazımdır.</p>
+    </details>
+  );
+}
+
+const choices = [
+  ["NEW_MESSAGE", "Mesajlar"],
+  ["NEW_OFFER", "Təkliflər"],
+  ["LISTING_EXPIRING", "Elanın müddəti bitir"],
+];
+const sections = [
+  ["premium", "Premium"],
+  ["recommended", "Tövsiyə olunan elanlar"],
+  ["latest", "Son elanlar"],
+  ["popular", "Populyar elanlar"],
+  ["recent", "Son baxdıqların"],
+];
+function DevicePanel() {
+  const { busy, act } = useAction();
+  const { data } = useData<{
+    pushKey?: string;
+    sessions: { device: string; createdAt: string; current: boolean }[];
+    muted: string[];
+  }>("/devices");
+  if (!data) return null;
+  return (
+    <details className="card p-4">
+      <summary className="cursor-pointer font-bold">
+        {t("Cihazlar və bildirişlər")} · {data.sessions.length}
+      </summary>
+      {data.sessions.map((s, i) => (
+        <div className="my-3 border-b border-black/10 pb-3 text-sm" key={i}>
+          <strong>
+            {s.current ? t("Bu cihaz") : ""} {formatDate(s.createdAt)}
+          </strong>
+          <p className="break-all text-xs text-mist">{s.device || "—"}</p>
+        </div>
+      ))}
+      <Button
+        disabled={busy}
+        variant="danger"
+        onClick={async () => {
+          if (confirm(t("Bütün cihazlardan çıxış edilsin?")) && (await act("/logout-all", "POST")))
+            location.replace("/giris");
+        }}
+      >
+        {t("Bütün cihazlardan çıx")}
+      </Button>
+      <form
+        className="mt-5 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          void act("/preferences", "PUT", { muted: choices.filter(([v]) => !f.has(v)).map(([v]) => v) });
+        }}
+      >
+        {data.pushKey && "PushManager" in window && "serviceWorker" in navigator && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="soft"
+              disabled={busy}
+              onClick={async () => {
+                try {
+                  if ((await Notification.requestPermission()) !== "granted") throw Error();
+                  const worker = await navigator.serviceWorker.ready;
+                  const subscription =
+                    (await worker.pushManager.getSubscription()) ||
+                    (await worker.pushManager.subscribe({
+                      userVisibleOnly: true,
+                      applicationServerKey: data.pushKey,
+                    }));
+                  await act("/push", "PUT", { subscription: subscription.toJSON() });
+                } catch {
+                  alert("Bildirişlər üçün brauzer icazəsini yoxlayın");
+                }
+              }}
+            >
+              Push bildirişlərini aç
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={async () => {
+                if (await act("/push", "PUT", { subscription: null })) {
+                  const worker = await navigator.serviceWorker.ready;
+                  await (await worker.pushManager.getSubscription())?.unsubscribe();
+                }
+              }}
+            >
+              Push-u bağla
+            </Button>
+          </div>
+        )}
+        <strong>{t("Saytdaxili bildirişlər")}</strong>
+        {choices.map(([v, label]) => (
+          <label key={v} className="block">
+            <input type="checkbox" name={v} defaultChecked={!data.muted.includes(v)} /> {t(label)}
+          </label>
+        ))}
+        <Button disabled={busy}>{t("Yadda saxla")}</Button>
+      </form>
+    </details>
+  );
+}
+
+type TeamEntry = { id: string; storeName: string; edit: boolean };
+function Teams({ own }: { own?: Shop | null }) {
+  const links = useData<TeamEntry[]>("/teams");
+  return (
+    <>
+      {own && <Stats id={own.id} name={own.storeName} owner edit />}
+      {links.data?.map((s) => (
+        <Stats key={s.id} id={s.id} name={s.storeName} edit={s.edit} />
+      ))}
+    </>
+  );
+}
+function Stats({ id, name, owner, edit }: { id: string; name: string; owner?: boolean; edit: boolean }) {
+  const { data } = useData<{
+    rows: { status: string; _count: number; _sum: { calls: number; viewCount: number } }[];
+    members: { id: string; firstName: string; lastName: string; edit: boolean }[];
+  }>("/stats/" + id);
+  const { act, busy } = useAction();
+  const { push } = useToast();
+  if (!data) return null;
+  return (
+    <details className="card p-4">
+      <summary className="cursor-pointer font-bold">
+        {name} · {t("Statistika və komanda")}
+      </summary>
+      <div className="my-4 grid grid-cols-3 gap-2 text-center text-xs">
+        {[
+          [t("Elanlar"), data.rows.reduce((n, x) => n + x._count, 0)],
+          [t("Baxış"), data.rows.reduce((n, x) => n + x._sum.viewCount, 0)],
+          [t("Nömrə açılışı"), data.rows.reduce((n, x) => n + x._sum.calls, 0)],
+        ].map(([title, v]) => (
+          <div key={title} className="rounded-xl bg-paper py-3">
+            <strong className="block text-lg">{v}</strong>
+            {title}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2 text-sm">
+        {data.rows.map((x) => (
+          <span className="rounded-full bg-paper px-3 py-1" key={x.status}>
+            {t(statusLabel[x.status as Listing["status"]])} · {x._count}
+          </span>
+        ))}
+      </div>
+      {owner && (
+        <>
+          <form
+            className="my-4 space-y-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const form = e.currentTarget,
+                f = new FormData(form);
+              if (await act("/team", "PUT", { email: f.get("email"), edit: f.has("edit") })) form.reset();
+            }}
+          >
+            <Field label="Əməkdaşın qeydiyyat e-poçtu">
+              <input name="email" type="email" className={inputClass} required />
+            </Field>
+            <label className="block text-sm">
+              <input type="checkbox" name="edit" /> Statistikaya baxmaqla yanaşı qaralama əlavə edə bilər
+            </label>
+            <Button disabled={busy}>İcazə ver</Button>
+          </form>
+          {data.members.map((m) => (
+            <div key={m.id} className="my-2 flex flex-wrap justify-between gap-2 text-sm">
+              {m.firstName} {m.lastName} · {m.edit ? "Qaralama" : "Baxış"}
+              <button
+                className="text-red-600"
+                disabled={busy}
+                onClick={() => void act("/team", "PUT", { remove: m.id })}
+              >
+                İcazəni sil
+              </button>
+            </div>
+          ))}
+        </>
+      )}
+      {edit && (
+        <form
+          className="mt-5 space-y-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const lines = String(new FormData(form).get("table"))
+              .trim()
+              .split(/\r?\n/)
+              .map((l) => l.split("\t"));
+            if (
+              lines.length > 30 ||
+              lines.some(
+                (c) => c.length !== 3 || c[0].trim().length < 3 || !/^\d{1,10}([.,]\d{1,2})?$/.test(c[1].trim()),
+              )
+            )
+              return push("3 sütun seçin. Qiymət yalnız rəqəmlə yazılmalıdır.");
+            const rows = lines.map(([title, price, description]) => ({
+              title,
+              price: price.trim().replace(",", "."),
+              description,
+            }));
+            if (await act("/import/" + id, "POST", { rows })) form.reset();
+          }}
+        >
+          <Field label="Excel faylı · .xlsx">
+            <input
+              type="file"
+              className={inputClass}
+              accept=".xlsx"
+              onChange={async (e) => {
+                const control = e.currentTarget,
+                  file = control.files?.[0],
+                  area = control.form?.querySelector("textarea");
+                if (!file || !area) return;
+                area.value = "";
+                try {
+                  if (file.size > 1024 * 1024) throw Error();
+                  const read = (await import("read-excel-file")).default;
+                  const rows = await read(file);
+                  if (!rows.length || rows.length > 30 || rows.some((r) => r.length !== 3)) throw Error();
+                  area.value = rows
+                    .map((r) => r.map((v) => String(v ?? "").replace(/[\t\n\r]+/g, " ")).join("\t"))
+                    .join("\n");
+                } catch {
+                  push("3 sütunlu, ən çox 30 sətir və 1 MB olan .xlsx faylı seçin");
+                }
+                control.value = "";
+              }}
+            />
+          </Field>
+          <Field label="Excel-dən qaralamalara köçür">
+            <textarea
+              className={inputClass}
+              name="table"
+              rows={4}
+              required
+              placeholder="Başlıq → Qiymət → Təsvir"
+            />
+          </Field>
+          <p className="text-sm text-mist">
+            Başlıqsız fayl seçin və ya Excel-də bu üç sütunu seçib yapışdırın. Ən çox 30 sətir. Mağaza sahibi şəkil
+            və kateqoriyanı tamamlayıb yayımlayır.
+          </p>
+          <Button disabled={busy}>{t("Qaralamalar")}a əlavə et</Button>
+        </form>
+      )}
+    </details>
+  );
+}
+export function Access({ id }: { id: string }) {
+  const { user } = useAuth(),
+    { act, busy } = useAction();
+  const { data } = useData<{ role: string; suspendedUntil: string | null; reviewOnly: boolean }>(
+    "/access/" + id,
+    ["SUPER_ADMIN", "ADMIN"].includes(user?.role || ""),
+  );
+  if (!data) return null;
+  if (data.role === "MODERATOR" && user?.role === "SUPER_ADMIN")
+    return (
+      <Button disabled={busy} onClick={() => void act("/access/" + id, "PUT", { reviewOnly: !data.reviewOnly })}>
+        {data.reviewOnly ? "Moderasiya icazəsi ver" : "Yalnız baxış icazəsi ver"}
+      </Button>
+    );
+  if (data.role !== "USER") return null;
+  return (
+    <form
+      className="my-3 flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const days = Number(new FormData(e.currentTarget).get("days"));
+        if (confirm("Giriş icazəsi dəyişdirilsin?")) void act("/access/" + id, "PUT", { days });
+      }}
+    >
+      <select className="rounded-lg bg-paper p-2" name="days" aria-label="Giriş məhdudiyyəti">
+        <option value="1">1 gün</option>
+        <option value="7">7 gün</option>
+        <option value="30">30 gün</option>
+        <option value="0">Məhdudiyyəti sil</option>
+      </select>
+      <Button disabled={busy} variant="ghost">
+        Giriş müddətini dəyiş
+      </Button>
+      {data.suspendedUntil && Date.parse(data.suspendedUntil) > Date.now() && (
+        <span>Giriş bağlıdır · {formatDate(data.suspendedUntil)}</span>
+      )}
+    </form>
+  );
+}
+function Operations() {
+  const { act, busy } = useAction();
+  const { data } = useData<{
+    days: { day: string; visits: number }[];
+    errors: { createdAt: string; meta: { method: string; route: string; error: string } }[];
+    risks: { title: string; riskReason: string; userId: string }[];
+    blockedWords?: string;
+    homeHidden?: string;
+  }>("/operations");
+  if (!data) return null;
+  return (
+    <details className="card p-5">
+      <summary className="cursor-pointer font-bold">Ana səhifə, moderasiya və sistem</summary>
+      <form
+        className="my-4 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          void act("/operations", "PUT", {
+            words: f.get("words"),
+            hidden: sections.filter(([v]) => !f.has(v)).map(([v]) => v),
+          });
+        }}
+      >
+        <strong>Görünən bölmələr</strong>
+        {sections.map(([v, label]) => (
+          <label key={v} className="block">
+            <input type="checkbox" name={v} defaultChecked={!data.homeHidden?.split(",").includes(v)} /> {label}
+          </label>
+        ))}
+        <Field label="Yoxlamaya göndərilən ifadələr · hər sətirdə bir ifadə">
+          <textarea
+            name="words"
+            rows={4}
+            maxLength={4000}
+            className={inputClass}
+            defaultValue={data.blockedWords}
+          />
+        </Field>
+        <Button disabled={busy}>Yadda saxla</Button>
+      </form>
+      <h3 className="font-bold">Ana səhifə sorğuları · son 14 qeyd</h3>
+      {data.days.map((d) => (
+        <div className="my-2 flex items-center gap-3 text-sm" key={d.day}>
+          {d.day}
+          <progress
+            className="min-w-0 flex-1 accent-emerald-600"
+            max={Math.max(...data.days.map((v) => v.visits))}
+            value={d.visits}
+          />
+          {d.visits}
+        </div>
+      ))}
+      <h3 className="my-3 font-bold">Şübhəli elanlar · {data.risks.length}</h3>
+      {data.risks.map((x, i) => (
+        <Link
+          key={i}
+          className="mb-2 block break-words text-sm text-brand-700"
+          to={"/admin/istifadeciler/" + x.userId}
+        >
+          {x.title} · {x.riskReason} →
+        </Link>
+      ))}
+      <h3 className="my-3 font-bold">Son server xətaları · {data.errors.length}</h3>
+      {data.errors.map((x, i) => (
+        <p className="break-all text-sm" key={i}>
+          {formatDate(x.createdAt)} · {x.meta.method} {x.meta.route} · {x.meta.error}
+        </p>
+      ))}
     </details>
   );
 }

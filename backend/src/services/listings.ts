@@ -131,7 +131,7 @@ export async function createListing(
   const expiresAt = new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000);
   const user = await prisma.user.findUnique({ where: { id: userId } });
 
-  const riskReason=await screen(userId,input.title,input.description,input.price,input.phone);
+  const riskReason=await screen(userId,input.title,input.description,input.price,input.phone,undefined,images.map(i=>i.url));
   const status: ListingStatus = !riskReason && settings.autoApproveListings === "true" && (user?.emailVerified || user?.phoneVerified) ? "ACTIVE" : "PENDING";
   return prisma.$transaction(async tx=>{
   const [account]=await tx.$queryRaw<{storeName:string|null;storeLimit:number|null}[]>`SELECT "storeName","storeLimit" FROM "User" WHERE id=${userId} FOR UPDATE`;
@@ -360,7 +360,7 @@ export async function updateListing(
 
   const title = input.title ? sanitizeText(input.title) : existing.title;
   const description = input.description ? sanitizeText(input.description) : existing.description;
-  data.riskReason=await screen(existing.userId,title,description,input.price??Number(existing.price),input.phone??existing.phone,listingId);
+  data.riskReason=await screen(existing.userId,title,description,input.price??Number(existing.price),input.phone??existing.phone,listingId,(input.images??await prisma.listingImage.findMany({where:{listingId}})).map(i=>i.url));
   data.searchText = buildSearchText([
     title,
     description,

@@ -6,6 +6,7 @@ import { randomToken } from "./password";
 export type AccessPayload = {
   sub: string;
   role: Role;
+  sid: string;
 };
 
 export function signAccessToken(payload: AccessPayload): string {

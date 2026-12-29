@@ -410,3 +410,56 @@ it("dəstək, elanlar və texniki rejim",async()=>{
  }finally{await adminAgent.put(path).send({enabled:false})}
  expect((await request(app).get("/api/home")).status).toBe(200);
 });
+
+it("store links, delegated imports, operations permissions and preferences",async()=>{
+ const owner=await prisma.user.findUniqueOrThrow({where:{email:userEmail}});
+ const id=owner.id;
+ const patch={storeHours:"09-18",storeAbout:"Məhsullar",storeSlug:"store-"+stamp,vacation:true,storeLogo:null,storeCover:null};
+ expect((await buyerAgent.patch(market+"/mine").send(patch)).status).toBe(200);
+ expect((await request(app).get(market+"/slug/"+patch.storeSlug)).body.id).toBe(id);
+ expect((await adminAgent.get(market+"/stats/"+id)).status).toBe(403);
+ const rows=[{title:"Qulaqcıq",price:"100.50",description:"test"}];
+ expect((await adminAgent.post(market+"/import/"+id).send({rows})).status).toBe(403);
+ expect((await buyerAgent.post(market+"/import/"+id).send({rows})).status).toBe(200);
+ expect((await buyerAgent.get(market+"/operations")).status).toBe(403);
+ expect((await adminAgent.put(market+"/operations").send({words:"Yoxla",hidden:["popular"]})).status).toBe(200);
+ expect((await request(app).get("/api/home")).body.hidden).toContain("popular");
+ expect((await buyerAgent.put(market+"/preferences").send({muted:["NEW_OFFER"]})).status).toBe(200);
+ expect((await buyerAgent.get(market+"/devices")).body.muted).toEqual(["NEW_OFFER"]);
+ expect((await buyerAgent.get("/api/jobs/expiry")).status).toBe(403);
+});
+it("only the owner can copy and hide, admin restrictions stay in place",async()=>{
+ const row=await prisma.listing.update({where:{id:listingId},data:{status:"ACTIVE",expiresAt:new Date(Date.now()+86400000)}});
+ const shell=createApp("<html><head><title>ALVER</title></head></html>");
+ const preview=await request(shell).get("/elan/"+row.slug);
+ expect(preview.status).toBe(200);
+ expect(preview.text).toContain('property="og:image"');
+ expect(preview.text).toContain("application/ld+json");
+ expect((await adminAgent.post(market+"/copy/"+listingId)).status).toBe(404);
+ expect((await buyerAgent.post(market+"/copy/"+listingId)).status).toBe(200);
+ const path=market+"/visibility/"+listingId;
+ expect((await buyerAgent.post(path).send({hide:true})).status).toBe(200);
+ expect((await request(shell).get("/elan/"+row.slug)).text).not.toContain("og:image");
+ expect((await buyerAgent.post(path).send({hide:false})).status).toBe(200);
+ await prisma.listing.update({where:{id:listingId},data:{status:"HIDDEN",selfHidden:false}});
+ expect((await buyerAgent.post(path).send({hide:false})).status).toBe(409);
+});
+it("same uploaded image is recognized, even after another upload",async()=>{
+ const path="/api/uploads/image?listing=1";
+ const a=await buyerAgent.post(path).attach("file",png,"a.png");
+ const b=await buyerAgent.post(path).attach("file",png,"b.png");
+ expect(a.status).toBe(201);
+ expect(b.status).toBe(201);
+ const prints=await prisma.fingerprint.findMany({where:{url:{in:[a.body.url,b.body.url]}}});
+ expect(prints.length).toBe(2);
+ expect(prints[0].digest).toBe(prints[1].digest);
+});
+it("session rotation and immediate logout across devices",async()=>{
+ const tokens=await buyerAgent.get(market+"/devices");
+ expect(tokens.body.sessions.some((s:{current:boolean})=>s.current)).toBe(true);
+ expect((await buyerAgent.post("/api/auth/refresh")).status).toBe(200);
+ const previous=await buyerAgent.post("/api/auth/refresh");
+ const cookies=previous.headers["set-cookie"];
+ expect((await buyerAgent.post(market+"/logout-all")).status).toBe(200);
+ expect((await request(app).get(market+"/devices").set("Cookie",cookies)).status).toBe(401);
+});

@@ -17,6 +17,14 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const [draft, setDraft] = useState(params.get("q") || "");
   const [mobileFilters, setMobileFilters] = useState(false);
+  useEffect(()=>{
+    if(!mobileFilters)return;
+    const old=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setMobileFilters(false)};
+    window.addEventListener("keydown",close);
+    return ()=>{document.body.style.overflow=old;window.removeEventListener("keydown",close)};
+  },[mobileFilters]);
   const categories = useQuery({ queryKey: ["categories"], queryFn: () => api<{ items: Category[] }>("/api/categories") });
   const cities = useQuery({ queryKey: ["cities"], queryFn: () => api<{ items: City[] }>("/api/cities") });
 
@@ -82,7 +90,7 @@ export function SearchPage() {
           <p className="text-sm text-mist">{listings.data ? `${listings.data.total} elan` : ""}</p>
         </div>
         <Button variant="ghost" className="lg:hidden" type="button" onClick={() => setMobileFilters(true)}>
-          <SlidersHorizontal size={16} /> {t("Filter")}
+          <SlidersHorizontal size={16} /> {t("Filter")} {Array.from(params.keys()).filter(k=>!["sehife","sirala","q"].includes(k)).length||""}
         </Button>
       </div>
       <SaveSearch params={params} category={category}/>
@@ -136,7 +144,7 @@ export function SearchPage() {
                 <option key={item.value} value={item.value}>{item.label}</option>
               ))}
             </select>
-            <Button type="submit" className="w-full">{t("Axtar")}</Button>
+            <Button type="submit" className="sticky bottom-3 z-10 w-full shadow-lg lg:static lg:shadow-none">{t("Axtar")}</Button>
             <button
               type="button"
               className="w-full text-sm text-mist"

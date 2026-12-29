@@ -1,3 +1,4 @@
+import { useSettings } from "../context/SettingsContext";
 import { t } from "../i18n";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -8,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 
 export function LoginPage() {
+  const {settings}=useSettings();
   const { login } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -31,6 +33,8 @@ export function LoginPage() {
       <Field label={t("E-poçt")}><input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
       <Field label={t("Şifrə")}><input className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></Field>
       <Button className="w-full" type="submit">{t("Daxil ol")}</Button>
+      {settings.googleEnabled&&<a className="block rounded-xl border p-3 text-center font-bold" href="/api/auth/google">Google ilə daxil ol</a>}
+      {params.get("google")==="error"&&<p role="alert">Google girişi üçün təsdiqlənmiş mövcud hesab tələb olunur.</p>}
       <div className="flex justify-between text-sm">
         <Link to="/qeydiyyat">{t("Qeydiyyat")}</Link>
         <Link to="/sifre-unutdum">{t("Şifrəni unutmusunuz?")}</Link>

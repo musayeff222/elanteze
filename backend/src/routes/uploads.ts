@@ -25,7 +25,7 @@ uploadRouter.post(
       res.status(400).json({ message: "Şəkil seçin" });
       return;
     }
-    const saved = await saveImage(req.file.buffer);
+    const saved = await saveImage(req.file.buffer,req.query.listing==="1");
     res.status(201).json(saved);
   }),
 );

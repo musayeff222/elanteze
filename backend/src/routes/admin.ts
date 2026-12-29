@@ -16,6 +16,10 @@ import { ListingRecord, listingInclude, serializeListing } from "../services/ser
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireRole("MODERATOR", "ADMIN", "SUPER_ADMIN"));
+adminRouter.use(asyncHandler(async(req,res,next)=>{
+  if(req.user?.role==="MODERATOR" && !["GET","HEAD"].includes(req.method) && await prisma.user.count({where:{id:req.user.id,reviewOnly:true}})) throw new HttpError(403,"Yalnız baxış icazəsi");
+  next();
+}));
 
 adminRouter.get(
   "/stats",
@@ -222,15 +226,16 @@ adminRouter.patch(
     const target = await prisma.user.findUnique({ where: { id: req.params.id } });
     if (!target || target.deletedAt) throw new HttpError(404, "İstifadəçi tapılmadı");
     const body = req.body as { role?: Role; isBlocked?: boolean; storeName?:string|null; trustedSeller?:boolean };
-    if (body.role && (body.role === "ADMIN" || body.role === "SUPER_ADMIN" || target.role === "SUPER_ADMIN" || target.role === "ADMIN")) {
+    if ((target.role==="ADMIN"||target.role==="SUPER_ADMIN") || body.role && (body.role === "ADMIN" || body.role === "SUPER_ADMIN")) {
       if (req.user!.role !== "SUPER_ADMIN") throw new HttpError(403, "Bu rolu yalnız baş admin dəyişə bilər");
     }
+    if(body.storeName===null)await prisma.team.deleteMany({where:{store:target.id}});
     const user = await prisma.user.update({
       where: { id: target.id },
       data: {
         role: body.role,
         isBlocked: body.isBlocked, storeName:body.storeName, trustedSeller:body.trustedSeller,
-        ...(body.storeName===null?{storeLogo:null,storeCover:null,storeHours:null,storeAbout:null,storePlan:"Standart",storeLimit:null,storeFeatured:false}:{}),
+        ...(body.storeName===null?{storeSlug:null,vacation:false,storeLogo:null,storeCover:null,storeHours:null,storeAbout:null,storePlan:"Standart",storeLimit:null,storeFeatured:false}:{}),
         followers: body.storeName === null ? { deleteMany: {} } : undefined,
       },
     });
@@ -247,7 +252,7 @@ adminRouter.delete(
     const target = await prisma.user.findUnique({ where: { id: req.params.id } });
     if (!target || target.deletedAt) throw new HttpError(404, "İstifadəçi tapılmadı");
     await prisma.$transaction([
-      prisma.listing.updateMany({ where: { userId: target.id, status: { not: "DELETED" } }, data: { status: "HIDDEN" } }),
+      prisma.listing.updateMany({ where: { userId: target.id, status: { not: "DELETED" } }, data: { selfHidden:false, status: "HIDDEN" } }),
       prisma.refreshToken.updateMany({ where: { userId: target.id }, data: { revoked: true } }),
       prisma.user.update({
         where: { id: target.id },
@@ -409,7 +414,7 @@ adminRouter.post(
           });
         }
       } else if (action === "hide") {
-        await prisma.listing.update({ where: { id: listing.id }, data: { status: "HIDDEN" } });
+        await prisma.listing.update({ where: { id: listing.id }, data: { selfHidden:false, status: "HIDDEN" } });
       } else if (action === "feature") {
         await prisma.listing.update({ where: { id: listing.id }, data: { isFeatured: true } });
       } else if (action === "unfeature") {
@@ -510,7 +515,7 @@ adminRouter.post(
   "/listings/:id/hide",
   asyncHandler(async (req, res) => {
     await listingOr404(req.params.id);
-    await prisma.listing.update({ where: { id: req.params.id }, data: { status: "HIDDEN" } });
+    await prisma.listing.update({ where: { id: req.params.id }, data: { selfHidden:false, status: "HIDDEN" } });
     await audit({ actorId: req.user!.id, action: "LISTING_HIDE", entity: "Listing", entityId: req.params.id });
     res.json({ message: "Elan gizlədildi" });
   }),

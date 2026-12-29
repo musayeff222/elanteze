@@ -134,7 +134,7 @@ export function AccountPage() {
     buyer?: { firstName: string; lastName: string };
   };
   const offers = useQuery({
-    queryKey: ["offers"],
+    queryKey: ["offers"],refetchInterval:15000,
     queryFn: () => api<{sent: Offer[]; received: Offer[]}>("/api/offers"),
   });
   const [firstName, setFirstName] = useState(user?.firstName || "");
@@ -382,6 +382,7 @@ export function AccountPage() {
                     </Link>
                     <strong className="mt-1 block text-lg text-brand-800">{formatPrice(listing.price)}</strong>
                     <div className="ad-metrics">
+                      <span>{t("Nömrə açılışı")} · {listing.calls||0}</span>
                       <span title={t("Baxış")}>
                         <Eye size={15} />
                         {listing.viewCount}
@@ -441,7 +442,12 @@ export function AccountPage() {
                       ))}
                     {listing.rejectionReason && <p className="text-sm text-red-600">{listing.rejectionReason}</p>}
                   </div>
-                  <div className="ad-actions">
+                  <div className="ad-actions flex-wrap">
+                    <button onClick={async()=>{try{const row=await api<{id:string}>(root+"/copy/"+listing.id,{method:"POST"});location.assign("/elan-yerlesdir?draft="+row.id)}catch(e){push((e as Error).message)}}}>{t("Kopyala")}</button>
+                    {(listing.status==="ACTIVE"||listing.status==="HIDDEN"&&listing.selfHidden)&&<button onClick={async()=>{
+                      const hide=listing.status==="ACTIVE";
+                      try{await api(root+"/visibility/"+listing.id,{method:"POST",body:JSON.stringify({hide})});setFilter("");await client.invalidateQueries();push(hide?"Elan gizlədildi":"Elan təsdiqə göndərildi")}catch(e){push((e as Error).message)}
+                    }}>{t(listing.status==="ACTIVE"?"Gizlət":"Təsdiqə göndər")}</button>}
                     {(listing.status==="EXPIRED"||(listing.status==="ACTIVE"&&listing.expiresAt&&Date.parse(listing.expiresAt)<=Date.now()))&&
                       <button className="text-brand-700" onClick={async()=>{
                         try{await api(root+"/renew/"+listing.id,{method:"POST"});setFilter("");await listings.refetch();push("Elan təsdiqə göndərildi")}catch(e){push((e as Error).message)}

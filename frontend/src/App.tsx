@@ -57,6 +57,7 @@ export function App() {
         <Route path="axtaris" element={<SearchPage />} />
         <Route path="kateqoriya/:slug" element={<SearchPage />} />
         <Route path="elan/:slug" element={<ListingPage />} />
+        <Route path="magaza/:handle" element={<SellerPage />} />
         <Route path="istifadeci/:id" element={<SellerPage />} />
         <Route path="giris" element={<LoginPage />} />
         <Route path="qeydiyyat" element={<RegisterPage />} />
@@ -74,7 +75,7 @@ export function App() {
         <Route path="hesab" element={<Guard><AccountPage /></Guard>} />
         <Route path="elan-yerlesdir" element={<Guard><CreateListingPage /></Guard>} />
         <Route path="elan/:slug/redakte" element={<Guard><CreateListingPage /></Guard>} />
-        <Route path="*" element={<div><Seo title="Tapılmadı" /><h1 className="text-2xl font-bold">Səhifə tapılmadı</h1></div>} />
+        <Route path="*" element={<div className="card mx-auto max-w-xl px-6 py-16 text-center"><Seo title="Tapılmadı" /><p className="text-8xl font-black text-brand-700">404</p><h1 className="my-6 text-2xl font-bold">Səhifə tapılmadı</h1><a href="/" className="inline-block rounded-full bg-brand-700 px-6 py-3 font-bold text-white">Ana səhifəyə qayıt</a></div>} />
       </Route>
       <Route path="admin/giris" element={<AdminLoginPage />} />
       <Route path="admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>

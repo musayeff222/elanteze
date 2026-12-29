@@ -108,6 +108,9 @@ catalogRouter.get(
   asyncHandler(async (req, res) => {
     const city = typeof req.query.city === "string" ? req.query.city : undefined;
     const viewer = req.user?.id;
+    const day=new Date(Date.now()+14400000).toISOString().slice(0,10);
+    const home=await prisma.siteSetting.findUnique({where:{key:"homeHidden"}});
+    await prisma.daily.upsert({where:{day},update:{visits:{increment:1}},create:{day,visits:1}});
     const [latest, popular, recommended, cityListings, cities, categories] = await Promise.all([
       queryListings({ limit: 8, sort: "newest", userId: viewer, city }),
       queryListings({ limit: 8, sort: "views", userId: viewer }),
@@ -124,6 +127,7 @@ catalogRouter.get(
       }),
     ]);
     res.json({
+      hidden:home?.value.split(",")||[],
       latest: latest.items,
       popular: popular.items,
       recommended: recommended.items.length ? recommended.items : latest.items,
@@ -169,7 +173,7 @@ catalogRouter.get(
   asyncHandler(async (req, res) => {
     const status = req.query.status === "SOLD" ? "SOLD" : "ACTIVE";
     const result = await queryListings({
-      sellerId: req.params.id,
+      sellerId: req.params.id,category:typeof req.query.category==="string"?req.query.category:undefined,
       status,
       userId: req.user?.id,
       page: Number(req.query.page || 1),

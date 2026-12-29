@@ -126,6 +126,7 @@ listingRouter.post(
     });
     if (!listing || listing.status === "DELETED") throw new HttpError(404, "Elan tapılmadı");
     if(req.user!.id!==listing.userId) await contact(req.user!.id,listing.userId);
+    if(req.user!.id!==listing.userId) await prisma.listing.update({where:{id:listing.id},data:{calls:{increment:1}}});
     res.json({ phone: listing.phone });
   }),
 );
@@ -181,7 +182,8 @@ listingRouter.patch(
         throw new HttpError(400, "Telefon nömrəsi düzgün deyil");
       }
     }
-    const isStaff = ["MODERATOR", "ADMIN", "SUPER_ADMIN"].includes(req.user!.role);
+    const isStaff = ["ADMIN", "SUPER_ADMIN"].includes(req.user!.role) ||
+      (req.user!.role==="MODERATOR" && !await prisma.user.count({where:{id:req.user!.id,reviewOnly:true}}));
     const listing = await updateListing(req.params.id, req.user!.id, isStaff, req.body);
     res.json({ message: listing.status === "PENDING" ? "Dəyişikliklər moderasiyaya göndərildi" : "Elan yeniləndi", listing });
   }),
@@ -193,8 +195,9 @@ listingRouter.delete(
   validate(idParamSchema),
   asyncHandler(async (req, res) => {
     const listing = await prisma.listing.findUnique({ where: { id: req.params.id } });
-    if (!listing || listing.status !== "ACTIVE" || listing.expiresAt <= new Date()) throw new HttpError(404, "Aktiv elan tapılmadı");
-    const isStaff = ["MODERATOR", "ADMIN", "SUPER_ADMIN"].includes(req.user!.role);
+    if (!listing || listing.status==="DELETED") throw new HttpError(404, "Elan tapılmadı");
+    const isStaff = ["ADMIN", "SUPER_ADMIN"].includes(req.user!.role) ||
+      (req.user!.role==="MODERATOR" && !await prisma.user.count({where:{id:req.user!.id,reviewOnly:true}}));
     if (listing.userId !== req.user!.id && !isStaff) throw new HttpError(403, "Bu elanı silmək icazəniz yoxdur");
     await prisma.listing.update({ where: { id: listing.id }, data: { status: "DELETED" } });
     res.json({ message: "Elan silindi" });

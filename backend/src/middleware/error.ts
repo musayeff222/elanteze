@@ -60,6 +60,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
 
+  void import("../lib/prisma").then(({prisma})=>prisma.auditLog.create({data:{action:"SERVER_ERROR",entity:"HTTP",meta:{method:_req.method,route:String(_req.route?.path||"").slice(0,100),error:err instanceof Error?err.name:"UnknownError"}}})).catch(()=>{});
   console.error("Request failed", _req.method, _req.route?.path, err instanceof Error ? err.name : "UnknownError");
   res.status(500).json({
     message: "Daxili server xətası",

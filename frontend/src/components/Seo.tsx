@@ -46,6 +46,7 @@ export function Seo({
       document.head.appendChild(canonical);
     }
     canonical.href = url;
+    return ()=>{document.getElementById("product-schema")?.remove()};
   }, [title, description, image, path, settings]);
   return null;
 }

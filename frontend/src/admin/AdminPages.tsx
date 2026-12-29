@@ -1,4 +1,4 @@
-import {Plan} from "../pages/Market";
+import {Plan,Access} from "../pages/Market";
 import { ThemeSwitch } from "../components/MarketTools";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import {
@@ -140,7 +140,7 @@ export function AdminLayout() {
             </button>
           </div>
         </header>
-        <main className="p-4 md:p-6"><Outlet /></main>
+        <main className="min-w-0 overflow-x-auto break-words p-3 md:p-6 [&_table]:min-w-[640px]"><Outlet /></main>
       </div>
     </div>
   );
@@ -363,6 +363,7 @@ export function AdminUserDetailPage() {
           }}>Şəxsi profilə çevir</button>}
           <button type="button" className="rounded-xl bg-brand-50 p-2" onClick={()=>save({trustedSeller:!person.trustedSeller})}>{person.trustedSeller?"Etibar nişanını sil":"Etibarlı satıcı nişanı ver"}</button>
         </form>
+        <Access id={person.id}/>
         {person.storeName&&<Plan id={person.id}/>}
         <p className="text-mist">{person.bio}</p>
         <p className="mt-2">E-poçt: {person.emailVerified ? "təsdiqli" : "təsdiqsiz"} · Telefon: {person.phoneVerified ? "təsdiqli" : "təsdiqsiz"}</p>

@@ -28,6 +28,7 @@ export function initSocket(server: http.Server) {
         return;
       }
       const payload = verifyAccessToken(token);
+      if(!payload.sid || !(await prisma.refreshToken.findFirst({where:{id:payload.sid,userId:payload.sub,revoked:false,expiresAt:{gt:new Date()},user:{OR:[{suspendedUntil:null},{suspendedUntil:{lte:new Date()}}]}},select:{id:true}}))) throw new Error("Sessiya bitib");
       const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: { id: true, isBlocked: true, deletedAt: true } });
       if (!user || user.isBlocked || user.deletedAt) {
         next(new Error("Hesab aktiv deyil"));

@@ -50,16 +50,16 @@ function sessionUser(user: {
 }
 
 async function issueSession(userId: string, role: "USER" | "MODERATOR" | "ADMIN" | "SUPER_ADMIN", res: import("express").Response) {
-  const access = signAccessToken({ sub: userId, role });
+  const device = (res.req.get("user-agent") || "Naməlum cihaz").slice(0,240);
   const refresh = signRefreshToken(userId);
-  await prisma.refreshToken.create({
+  const session = await prisma.refreshToken.create({
     data: {
       userId,
-      tokenHash: sha256(refresh),
+      device, tokenHash: sha256(refresh),
       expiresAt: new Date(Date.now() + config.refreshTtlSec * 1000),
     },
   });
-  setAuthCookies(res, access, refresh);
+  setAuthCookies(res, signAccessToken({sub:userId,role,sid:session.id}), refresh);
 }
 
 authRouter.post(
@@ -115,11 +115,10 @@ authRouter.post(
     const { email, password } = req.body as { email: string; password: string };
     const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() }, include: { city: true } });
     if (!user || user.deletedAt) throw new HttpError(401, "E-poçt və ya şifrə yanlışdır");
-    if (user.isBlocked) throw new HttpError(403, "Hesabınız bloklanıb");
+    if (user.isBlocked || (user.suspendedUntil && user.suspendedUntil>new Date())) throw new HttpError(403, "Hesabınız bloklanıb");
     const ok = await verifyPassword(password, user.passwordHash);
     if (!ok) throw new HttpError(401, "E-poçt və ya şifrə yanlışdır");
-    await prisma.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } });
-    await issueSession(user.id, user.role, res);
+    await loginSession(user,req,res);
     res.json({ message: "Giriş uğurludur", user: sessionUser(user) });
   }),
 );
@@ -154,14 +153,16 @@ authRouter.post(
       throw new HttpError(401, "Sessiya etibarsızdır");
     }
     if (stored.revoked || stored.expiresAt < new Date()) {
-      await prisma.refreshToken.updateMany({ where: { userId }, data: { revoked: true } });
+
       clearAuthCookies(res);
       throw new HttpError(401, "Sessiya etibarsızdır");
     }
     const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.isBlocked || user.deletedAt) throw new HttpError(401, "Hesab aktiv deyil");
-    await prisma.refreshToken.update({ where: { id: stored.id }, data: { revoked: true } });
-    await issueSession(user.id, user.role, res);
+    if (!user || user.isBlocked || user.deletedAt || (user.suspendedUntil && user.suspendedUntil>new Date())) throw new HttpError(401, "Hesab aktiv deyil");
+    const fresh=signRefreshToken(user.id);
+    const changed=await prisma.refreshToken.updateMany({where:{id:stored.id,tokenHash:stored.tokenHash,revoked:false},data:{tokenHash:sha256(fresh),expiresAt:new Date(Date.now()+config.refreshTtlSec*1000)}});
+    if(!changed.count) throw new HttpError(401,"Sessiya etibarsızdır");
+    setAuthCookies(res,signAccessToken({sub:user.id,role:user.role,sid:stored.id}),fresh);
     res.json({ message: "Sessiya yeniləndi" });
   }),
 );
@@ -354,3 +355,42 @@ authRouter.patch(
     res.json({ message: "Şifrə dəyişdirildi" });
   }),
 );
+
+async function loginSession(user:{id:string;role:import("@prisma/client").Role},req:import("express").Request,res:import("express").Response){
+    const previous=await prisma.refreshToken.findMany({where:{userId:user.id},select:{device:true},orderBy:{createdAt:"desc"},take:20});
+    if(previous.length && !previous.some(r=>r.device===(req.get("user-agent")||"Naməlum cihaz").slice(0,240))){
+      await prisma.notification.create({data:{userId:user.id,type:"ANNOUNCEMENT",title:"Yeni cihazdan giriş",body:"Bu siz deyilsinizsə bütün cihazlardan çıxın və şifrənizi dəyişin.",link:"/hesab"}});
+    }
+    await prisma.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } });
+    await issueSession(user.id, user.role, res);
+}
+
+authRouter.get("/google",runGoogle());
+function runGoogle(){
+ return asyncHandler(async(req,res)=>{
+ const client=process.env.GOOGLE_CLIENT_ID,secret=process.env.GOOGLE_CLIENT_SECRET;
+ if(!client||!secret) throw new HttpError(503,"Google girişi aktiv deyil");
+ const redirect_uri=new URL("/api/auth/google",config.frontendUrl).href;
+ const opts={httpOnly:true,sameSite:"lax" as const,path:"/api/auth/google",secure:config.isProd};
+ if(req.query.error)return res.redirect("/giris?google=cancel");
+ if(!req.query.code){
+ const state=randomToken();
+ res.cookie("oauth_state",state,{...opts,maxAge:300000});
+ return res.redirect("https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:client,redirect_uri,response_type:"code",scope:"openid email",state,prompt:"select_account"}));
+ }
+ if(typeof req.query.code!=="string"||!req.cookies.oauth_state||req.query.state!==req.cookies.oauth_state) throw new HttpError(400,"Sessiya etibarsızdır");
+ res.clearCookie("oauth_state",opts);
+ const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",body:new URLSearchParams({code:req.query.code,client_id:client,client_secret:secret,redirect_uri,grant_type:"authorization_code"}),signal:AbortSignal.timeout(8000)});
+ if(!response.ok)return res.redirect("/giris?google=error");
+ const token=await response.json() as {access_token?:string};
+ if(!token.access_token)return res.redirect("/giris?google=error");
+ const profile=await fetch("https://openidconnect.googleapis.com/v1/userinfo",{headers:{Authorization:"Bearer "+token.access_token},signal:AbortSignal.timeout(8000)});
+ if(!profile.ok)return res.redirect("/giris?google=error");
+ const info=await profile.json() as {email?:string;email_verified?:boolean;hd?:string};
+ if(info.email_verified!==true||!info.email||(!info.hd&&!info.email.endsWith("@gmail.com")))return res.redirect("/giris?google=error");
+ const user=await prisma.user.findFirst({where:{email:info.email.toLowerCase(),emailVerified:true,role:"USER",isBlocked:false,deletedAt:null}});
+ if(!user||user.suspendedUntil&&user.suspendedUntil>new Date())return res.redirect("/giris?google=error");
+ await loginSession(user,req,res);
+ res.redirect("/hesab");
+ });
+}

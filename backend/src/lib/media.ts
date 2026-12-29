@@ -25,7 +25,7 @@ export function isManagedUpload(url: string, kind: "image" | "video"): boolean {
   return /^\/uploads\/[a-f0-9]{32}\.(mp4|webm)$/.test(url);
 }
 
-export async function saveImage(buffer: Buffer): Promise<{ url: string; thumbnailUrl: string }> {
+export async function saveImage(buffer: Buffer, listing=false): Promise<{ url: string; thumbnailUrl: string }> {
   if (buffer.length > config.maxImageBytes) {
     throw new HttpError(400, "Şəkil 8 MB-dan böyük ola bilməz");
   }
@@ -44,9 +44,11 @@ export async function saveImage(buffer: Buffer): Promise<{ url: string; thumbnai
   const filename = `${id}.webp`;
   const thumbName = `${id}_thumb.webp`;
 
+  const mark=listing && Math.min(meta.width||0,meta.height||0)>=200;
   const full = await sharp(buffer, { limitInputPixels: 20_000_000 })
     .rotate()
     .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+    .composite(mark?[{input:Buffer.from('<svg width="100" height="32" xmlns="http://www.w3.org/2000/svg"><rect width="94" height="26" rx="7" fill="#063" opacity=".57"/><text x="15" y="19" font-family="sans-serif" font-size="16" font-weight="bold" fill="white">ALVER</text></svg>'),gravity:"southeast"}]:[])
     .webp({ quality: 80 })
     .toBuffer();
   await storeUpload(filename, full, "image/webp");
@@ -58,6 +60,7 @@ export async function saveImage(buffer: Buffer): Promise<{ url: string; thumbnai
     .toBuffer();
   await storeUpload(thumbName, thumb, "image/webp");
 
+  if(listing) await prisma.fingerprint.create({data:{url:`/uploads/${filename}`,digest:crypto.createHash("sha256").update(thumb).digest("hex")}});
   return { url: `/uploads/${filename}`, thumbnailUrl: `/uploads/${thumbName}` };
 }
 

@@ -13,6 +13,10 @@ export async function contact(a: string, b: string) {
       ],
     },
   });
-  if (blocked || !(await prisma.user.count({ where: { id: b, isBlocked: false, deletedAt: null } })))
-    throw new HttpError(403, "Bu istifadəçi ilə əlaqə mümkün deyil");
+  const target = await prisma.user.findFirst({
+    where: { id: b, isBlocked: false, deletedAt: null },
+    select: { vacation: true, storeName: true },
+  });
+  if (target?.storeName && target.vacation) throw new HttpError(409, "Mağaza tətildədir");
+  if (blocked || !target) throw new HttpError(403, "Bu istifadəçi ilə əlaqə mümkün deyil");
 }

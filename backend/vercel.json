@@ -3,17 +3,18 @@
   "installCommand": "npm install --include=dev --no-audit && npm run prisma:generate && (cd ../frontend && npm install --include=dev --no-audit)",
   "buildCommand": "npm run build && (cd ../frontend && VITE_HTTP_CHAT=true npm run build) && cp -R ../frontend/dist web-dist && npm run prisma:deploy && NODE_ENV=production STAGING_MODE=true npm run seed",
   "outputDirectory": "web-dist",
+  "crons": [{"path":"/api/jobs/expiry","schedule":"0 6 * * *"}],
   "regions": [
     "fra1"
   ],
   "functions": {
     "api/*.js": {
-      "includeFiles": "node_modules/.prisma/client/**"
+      "includeFiles": "{node_modules/.prisma/client/**,web-dist/index.html}"
     }
   },
   "routes": [
     {
-      "src": "/(api/.*|uploads/.*|health|sitemap\\.xml)$",
+      "src": "/(api/.*|elan/[^/]+|uploads/.*|health|sitemap\\.xml)$",
       "dest": "/api/index"
     },
     {

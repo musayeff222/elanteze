@@ -7,4 +7,6 @@ if (process.env.VERCEL_URL) {
   process.env.CORS_ORIGIN ||= process.env.FRONTEND_URL;
 }
 const { createApp } = require('../dist/app.js');
-module.exports = createApp();
+const fs = require("fs");
+const file = require("path").join(process.cwd(),"web-dist","index.html");
+module.exports = createApp(fs.existsSync(file)?fs.readFileSync(file,"utf8"):undefined);

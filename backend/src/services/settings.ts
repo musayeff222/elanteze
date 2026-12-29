@@ -27,6 +27,7 @@ export async function getPublicSettings() {
   return {
     maintenance:settings.maintenance==="true",
     staging: process.env.STAGING_MODE === "true",
+    googleEnabled:!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),
     emailEnabled: !!process.env.SMTP_HOST || process.env.NODE_ENV !== "production",
     smsEnabled: !!(process.env.SMS_GATEWAY_URL?.startsWith("https://") && process.env.SMS_GATEWAY_TOKEN) || process.env.NODE_ENV !== "production",
     siteName: settings.siteName,
