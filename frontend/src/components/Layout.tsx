@@ -1,3 +1,4 @@
+import "./Personal.css";
 import { CompareTray,ThemeSwitch } from "./MarketTools";
 import { t,lang } from "../i18n";
 import {
@@ -109,7 +110,9 @@ export function Layout() {
   const staff = user && ["MODERATOR", "ADMIN", "SUPER_ADMIN"].includes(user.role || "");
   const location = useLocation();
   const next = new URLSearchParams(location.search).get("next") || "";
-  const hideCategories =
+  const inbox = /^\/mesajlar(?:\/|$)/.test(location.pathname);
+  const account = location.pathname === "/hesab";
+  const hideCategories = account ||
     location.pathname === "/elan-yerlesdir" ||
     /^\/elan\/[^/]+\/redakte$/.test(location.pathname) ||
     location.pathname === "/mesajlar" ||
@@ -119,7 +122,7 @@ export function Layout() {
     next.startsWith("/mesajlar");
 
   return (
-    <div className="min-h-screen pb-20 md:pb-0">
+    <div className={inbox ? "inbox-layout" : "min-h-screen pb-20 md:pb-0"}>
       <header className="sticky top-0 z-40 border-b border-black/5 bg-white/90 backdrop-blur">
         <div className="container-app flex h-[72px] items-center gap-1 lg:gap-3">
           <Logo />
@@ -168,7 +171,7 @@ export function Layout() {
             ) : null}
           </form>
           <Link to="/elan-yerlesdir" className="hidden items-center gap-2 rounded-full bg-ambercta px-4 py-2.5 text-sm font-bold text-ink md:inline-flex">
-            <Plus size={16} /> {t("Elan yerləşdir")}
+            <Plus size={16} /> <span className="lg:hidden">{t("Elan")}</span><span className="hidden lg:inline">{t("Elan yerləşdir")}</span>
           </Link>
           <nav className="ml-auto hidden items-center gap-1 md:flex">
             <IconLink to="/favoriler" label={t("Favorilər")} icon={<Heart size={20} />} />
@@ -176,9 +179,9 @@ export function Layout() {
             <IconLink to="/bildirisler" label={t("Bildirişlər")} icon={<Bell size={20} />} badge={badges.notifications} />
             {user ? (
               <div className="group relative">
-                <Link to="/hesab" className="flex items-center gap-2 rounded-full px-2 py-1.5 hover:bg-paper">
+                <Link to="/hesab" aria-label={t("Hesabım")} className="flex items-center gap-2 rounded-full px-2 py-1.5 hover:bg-paper">
                   <Avatar user={user} />
-                  <span className="max-w-28 truncate text-sm font-semibold">{fullName(user)}</span>
+                  <span className="hidden max-w-28 truncate text-sm font-semibold lg:inline">{fullName(user)}</span>
                 </Link>
                 <div className="invisible absolute right-0 top-12 w-52 rounded-2xl border border-black/5 bg-white p-2 opacity-0 shadow-card transition group-hover:visible group-hover:opacity-100">
                   <Link className="block rounded-xl px-3 py-2 text-sm hover:bg-paper" to="/hesab">
@@ -236,12 +239,12 @@ export function Layout() {
         </div>
       ) : null}
 
-      <main className="container-app py-6">
-        <CompareTray/>
+      <main className={inbox ? "container-app inbox-main" : "container-app py-6"}>
+        {!inbox && !account && <CompareTray/>}
         <Outlet />
       </main>
 
-      <footer className="mt-8 border-t border-black/5 bg-white">
+      {!inbox && !account && <footer className="mt-8 border-t border-black/5 bg-white">
         <div className="container-app grid gap-6 py-10 md:grid-cols-4">
           <div>
             <Logo />
@@ -263,7 +266,7 @@ export function Layout() {
             {settings.tiktok ? <a href={settings.tiktok} target="_blank" rel="noreferrer">TikTok</a> : null}
           </div>
         </div>
-      </footer>
+      </footer>}
 
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-black/10 bg-white md:hidden">
         <Tab to="/" icon={<Home size={20} />} label={t("Ana səhifə")} />
