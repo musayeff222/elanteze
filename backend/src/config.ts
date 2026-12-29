@@ -36,7 +36,7 @@ export const config = {
     from: process.env.SMTP_FROM || "ALVER <noreply@alver.az>",
   },
   maxImageBytes: 8 * 1024 * 1024,
-  maxVideoBytes: 30 * 1024 * 1024,
+  maxVideoBytes: (process.env.VERCEL ? 4 : 30) * 1024 * 1024,
   listingTtlDays: 30,
 };
 

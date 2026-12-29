@@ -166,6 +166,39 @@ describe("ALVER API", () => {
     expect(stats.body.usersTotal).toBeGreaterThan(0);
   });
 
+  it("207 mesajda ən yeni 200 və əvvəlki 7 mesaj itmir", async () => {
+    const c = await prisma.conversation.findFirstOrThrow({where:{listingId}});
+    await prisma.message.createMany({data:Array.from({length:206},(_,i)=>({
+      conversationId:c.id, senderId:c.buyerId, body:"row"+i,createdAt:new Date(Date.now()+1000+i)
+    }))});
+    const path="/api/conversations/"+c.id+"/messages";
+    const latest=(await buyerAgent.get(path)).body;
+    expect(latest.messages).toHaveLength(200);
+    expect(latest.messages.at(-1).body).toBe("row205");
+    const earlier=(await buyerAgent.get(path).query({before:latest.messages[0].id})).body;
+    expect(earlier.messages).toHaveLength(7);
+    expect(earlier.hasMore).toBe(false);
+    expect(new Set([...earlier.messages,...latest.messages].map(m=>m.id)).size).toBe(207);
+    const admin=(await adminAgent.get("/api/admin/conversations/"+c.id)).body;
+    expect(admin.conversation.messages.at(-1).body).toBe("row205");
+  });
+
+  it("bloklanmış satıcının və vaxtı bitmiş elanlar görünmür",async()=>{
+    const listing=await prisma.listing.findUniqueOrThrow({where:{id:listingId}});
+    const visible=async()=> (await request(app).get("/api/listings").query({sellerId:listing.userId})).body.total;
+    expect(await visible()).toBe(1);
+    await prisma.user.update({where:{id:listing.userId},data:{isBlocked:true}});
+    expect(await visible()).toBe(0);
+    expect((await request(app).get("/api/listings/"+listing.slug)).status).toBe(404);
+    await prisma.user.update({where:{id:listing.userId},data:{isBlocked:false}});
+    await prisma.listing.update({where:{id:listingId},data:{expiresAt:new Date(0)}});
+    expect(await visible()).toBe(0);
+    await prisma.listing.update({where:{id:listingId},data:{expiresAt:listing.expiresAt}});
+    const changed=await buyerAgent.patch("/api/listings/"+listingId).send({title:"Yeni telefon başlığı"});
+    expect(changed.body.listing.status).toBe("PENDING");
+    expect(await visible()).toBe(0);
+  });
+
   it("şifrə bərpası tokeni qaytarır", async () => {
     const forgot = await request(app).post("/api/auth/forgot-password").send({ email: userEmail });
     expect(forgot.status).toBe(200);

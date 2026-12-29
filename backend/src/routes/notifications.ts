@@ -14,7 +14,7 @@ notificationRouter.get(
       orderBy: { createdAt: "desc" },
       take: 50,
     });
-    const unread = items.filter((item) => !item.isRead).length;
+    const unread = await prisma.notification.count({where:{userId:req.user!.id,isRead:false}});
     res.json({ items, unread });
   }),
 );

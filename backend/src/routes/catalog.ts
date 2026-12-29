@@ -1,3 +1,4 @@
+import { publicListing } from "../services/visibility";
 import { Router } from "express";
 import { foldAz } from "../lib/text";
 import { prisma } from "../lib/prisma";
@@ -56,7 +57,7 @@ catalogRouter.get(
     const category = typeof req.query.category === "string" ? req.query.category : undefined;
     const rows = await prisma.listing.findMany({
       where: {
-        status: "ACTIVE",
+        ...publicListing(),
         brand: { not: null },
         ...(category ? { category: { OR: [{ id: category }, { slug: category }] } } : {}),
       },
@@ -81,7 +82,7 @@ catalogRouter.get(
     const [listings, categories] = await Promise.all([
       prisma.listing.findMany({
         where: {
-          status: "ACTIVE",
+          ...publicListing(),
           OR: [{ searchText: { contains: folded } }, { title: { contains: q, mode: "insensitive" } }],
         },
         select: { id: true, title: true, slug: true, price: true, city: { select: { name: true } } },
@@ -114,12 +115,12 @@ catalogRouter.get(
       city ? queryListings({ limit: 8, city, userId: viewer, sort: "newest" }) : Promise.resolve(null),
       prisma.city.findMany({
         orderBy: { sortOrder: "asc" },
-        include: { _count: { select: { listings: { where: { status: "ACTIVE" } } } } },
+        include: { _count: { select: { listings: { where: publicListing() } } } },
       }),
       prisma.category.findMany({
         where: { isActive: true, parentId: null },
         orderBy: { sortOrder: "asc" },
-        include: { children: { where: { isActive: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { listings: { where: { status: "ACTIVE" } } } } },
+        include: { children: { where: { isActive: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { listings: { where: publicListing() } } } },
       }),
     ]);
     res.json({
@@ -146,7 +147,7 @@ catalogRouter.get(
     }
     const [agg, activeCount, soldCount] = await Promise.all([
       prisma.review.aggregate({ where: { revieweeId: user.id }, _avg: { rating: true }, _count: true }),
-      prisma.listing.count({ where: { userId: user.id, status: "ACTIVE" } }),
+      prisma.listing.count({ where: { userId: user.id, ...publicListing() } }),
       prisma.listing.count({ where: { userId: user.id, status: "SOLD" } }),
     ]);
     res.json({

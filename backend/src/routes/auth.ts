@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { config } from "../config";
-import { phoneCodeTemplate, resetPasswordTemplate, verifyEmailTemplate } from "../emails/templates";
+import { resetPasswordTemplate, verifyEmailTemplate } from "../emails/templates";
 import { setAuthCookies, clearAuthCookies } from "../lib/cookies";
 import { HttpError } from "../lib/errors";
 import { sendMail } from "../lib/mailer";
@@ -84,7 +84,6 @@ authRouter.post(
     if (exists) throw new HttpError(409, "Bu e-poçt və ya telefon artıq qeydiyyatdadır");
 
     const emailToken = randomToken();
-    const code = phoneCode();
     const user = await prisma.user.create({
       data: {
         firstName: sanitizeText(body.firstName),
@@ -93,20 +92,18 @@ authRouter.post(
         email,
         passwordHash: await hashPassword(body.password),
         emailVerifyToken: sha256(emailToken),
-        phoneVerifyHash: sha256(code),
-        phoneVerifyExp: new Date(Date.now() + 10 * 60 * 1000),
+
       },
     });
 
     const verifyLink = `${config.frontendUrl}/email-tesdiq?token=${emailToken}`;
-    await sendMail(user.email, verifyEmailTemplate(verifyLink));
-    await sendMail(user.email, phoneCodeTemplate(code));
+    const sent = await sendMail(user.email, verifyEmailTemplate(verifyLink)).then(r=>r.delivered).catch(()=>false);
 
     await issueSession(user.id, user.role, res);
     res.status(201).json({
-      message: "Qeydiyyat tamamlandı. E-poçt və telefon təsdiqi göndərildi.",
+      message: sent ? "Qeydiyyat tamamlandı. E-poçtunuzu yoxlayın." : process.env.STAGING_MODE === "true" ? "Test hesabı yaradıldı. Elanlar admin təsdiqinə göndərilir." : "Hesab yaradıldı. E-poçt göndərilmədi. Hesabdan yenidən cəhd edin.",
       user: sessionUser(user),
-      ...(config.exposeDevTokens ? { devEmailToken: emailToken, devPhoneCode: code, devVerifyLink: verifyLink } : {}),
+      ...(config.exposeDevTokens ? { devEmailToken: emailToken, devVerifyLink: verifyLink } : {}),
     });
   }),
 );
@@ -173,6 +170,7 @@ authRouter.post(
   "/forgot-password",
   validate(forgotSchema),
   asyncHandler(async (req, res) => {
+    if (config.isProd && !config.smtp.host) throw new HttpError(503,"Şifrə bərpası üçün e-poçt xidməti hələ qoşulmayıb.");
     const email = String(req.body.email).toLowerCase();
     const user = await prisma.user.findUnique({ where: { email } });
     let devResetLink: string | undefined;
@@ -236,6 +234,7 @@ authRouter.post(
       res.json({ message: "E-poçt artıq təsdiqlənib" });
       return;
     }
+    if (config.isProd && !config.smtp.host) throw new HttpError(503,"E-poçt xidməti hələ qoşulmayıb.");
     const emailToken = randomToken();
     await prisma.user.update({ where: { id: user.id }, data: { emailVerifyToken: sha256(emailToken) } });
     const verifyLink = `${config.frontendUrl}/email-tesdiq?token=${emailToken}`;
@@ -270,6 +269,8 @@ authRouter.post(
   requireAuth,
   asyncHandler(async (req, res) => {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
+    if (config.isProd && (!process.env.SMS_GATEWAY_URL?.startsWith("https://") || !process.env.SMS_GATEWAY_TOKEN)) throw new HttpError(503,"SMS xidməti qoşulmayıb");
+    if (user.phoneVerifyExp && user.phoneVerifyExp.getTime()>Date.now()+540000) throw new HttpError(429,"Bir dəqiqə sonra yenidən cəhd edin");
     if (user.phoneVerified) {
       res.json({ message: "Telefon artıq təsdiqlənib" });
       return;
@@ -279,7 +280,14 @@ authRouter.post(
       where: { id: user.id },
       data: { phoneVerifyHash: sha256(code), phoneVerifyExp: new Date(Date.now() + 10 * 60 * 1000) },
     });
-    await sendMail(user.email, phoneCodeTemplate(code));
+    if (config.isProd) {
+      const response = await fetch(process.env.SMS_GATEWAY_URL!, {
+        method: "POST", redirect:"error", signal:AbortSignal.timeout(8000),
+        headers: {Authorization:"Bearer "+process.env.SMS_GATEWAY_TOKEN,"Content-Type":"application/json"},
+        body:JSON.stringify({to:user.phone, text:"ALVER təsdiq kodu: "+code})
+      }).catch(()=>null);
+      if (!response?.ok) throw new HttpError(503,"SMS göndərilmədi");
+    }
     res.json({
       message: "Təsdiq kodu göndərildi",
       ...(config.exposeDevTokens ? { devPhoneCode: code } : {}),

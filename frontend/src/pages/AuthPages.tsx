@@ -54,7 +54,7 @@ export function RegisterPage() {
     try {
       const result = await register(form);
       if (result.devEmailToken || result.devPhoneCode) setDev({ token: result.devEmailToken, code: result.devPhoneCode });
-      push("Qeydiyyat tamamlandı");
+      push(result.message);
       if (!result.devEmailToken) navigate("/");
     } catch (error) {
       push(error instanceof Error ? error.message : "Qeydiyyat alınmadı");
@@ -170,3 +170,4 @@ export function VerifyEmailPage() {
     </div>
   );
 }
+

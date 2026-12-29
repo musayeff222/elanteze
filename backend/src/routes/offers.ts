@@ -1,3 +1,4 @@
+import { publicListing } from "../services/visibility";
 import { Router } from "express";
 import { HttpError } from "../lib/errors";
 import { prisma } from "../lib/prisma";
@@ -41,7 +42,7 @@ offerRouter.post(
   validate(offerSchema),
   asyncHandler(async (req, res) => {
     const body = req.body as { listingId: string; amount: number; message?: string };
-    const listing = await prisma.listing.findUnique({ where: { id: body.listingId } });
+    const listing = await prisma.listing.findFirst({ where: { ...publicListing(), id: body.listingId } });
     if (!listing || listing.status !== "ACTIVE") throw new HttpError(404, "Elan tapılmadı");
     if (listing.userId === req.user!.id) throw new HttpError(400, "Öz elanınıza təklif edə bilməzsiniz");
     const offer = await prisma.offer.create({

@@ -85,6 +85,7 @@ export type Listing = {
 };
 
 export type Settings = {
+  staging?:boolean; emailEnabled?:boolean; smsEnabled?:boolean;
   siteName: string;
   logoUrl: string;
   faviconUrl: string;
@@ -130,3 +131,4 @@ export type AppNotification = {
 };
 
 export type PageResult<T> = { items: T[]; total: number; page: number; pages: number; limit?: number };
+

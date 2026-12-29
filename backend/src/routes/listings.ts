@@ -1,3 +1,4 @@
+import { publicListing } from "../services/visibility";
 import { ItemCondition } from "@prisma/client";
 import { Router } from "express";
 import { HttpError } from "../lib/errors";
@@ -90,7 +91,7 @@ listingRouter.get(
   optionalAuth,
   asyncHandler(async (req, res) => {
     const current = await prisma.listing.findFirst({
-      where: /^[0-9a-f-]{36}$/i.test(req.params.id) ? { OR: [{ id: req.params.id }, { slug: req.params.id }] } : { slug: req.params.id },
+      where: { ...publicListing(), OR: [{ id: req.params.id }, { slug: req.params.id }] },
       select: { id: true },
     });
     if (!current) throw new HttpError(404, "Elan tapılmadı");
@@ -104,7 +105,7 @@ listingRouter.post(
   requireAuth,
   asyncHandler(async (req, res) => {
     const listing = await prisma.listing.findFirst({
-      where: /^[0-9a-f-]{36}$/i.test(req.params.id) ? { OR: [{ id: req.params.id }, { slug: req.params.id }] } : { slug: req.params.id },
+      where: { ...publicListing(), OR: [{ id: req.params.id }, { slug: req.params.id }] },
     });
     if (!listing || listing.status === "DELETED") throw new HttpError(404, "Elan tapılmadı");
     res.json({ phone: listing.phone });
@@ -116,7 +117,7 @@ listingRouter.post(
   requireAuth,
   asyncHandler(async (req, res) => {
     const listing = await prisma.listing.findUnique({ where: { id: req.params.id } });
-    if (!listing) throw new HttpError(404, "Elan tapılmadı");
+    if (!listing || listing.status !== "ACTIVE" || listing.expiresAt <= new Date()) throw new HttpError(404, "Aktiv elan tapılmadı");
     if (listing.userId !== req.user!.id) throw new HttpError(403, "Bu elanı dəyişmək icazəniz yoxdur");
     const updated = await prisma.listing.update({
       where: { id: listing.id },
@@ -134,7 +135,7 @@ listingRouter.get(
     const [rating, reviewCount, activeListings] = await Promise.all([
       prisma.review.aggregate({ where: { revieweeId: listing.user!.id }, _avg: { rating: true }, _count: true }),
       prisma.review.count({ where: { revieweeId: listing.user!.id } }),
-      prisma.listing.count({ where: { userId: listing.user!.id, status: "ACTIVE" } }),
+      prisma.listing.count({ where: { userId: listing.user!.id, ...publicListing() } }),
     ]);
     res.json({
       listing: {
@@ -164,7 +165,7 @@ listingRouter.patch(
     }
     const isStaff = ["MODERATOR", "ADMIN", "SUPER_ADMIN"].includes(req.user!.role);
     const listing = await updateListing(req.params.id, req.user!.id, isStaff, req.body);
-    res.json({ message: "Elan yeniləndi", listing });
+    res.json({ message: listing.status === "PENDING" ? "Dəyişikliklər moderasiyaya göndərildi" : "Elan yeniləndi", listing });
   }),
 );
 
@@ -174,7 +175,7 @@ listingRouter.delete(
   validate(idParamSchema),
   asyncHandler(async (req, res) => {
     const listing = await prisma.listing.findUnique({ where: { id: req.params.id } });
-    if (!listing) throw new HttpError(404, "Elan tapılmadı");
+    if (!listing || listing.status !== "ACTIVE" || listing.expiresAt <= new Date()) throw new HttpError(404, "Aktiv elan tapılmadı");
     const isStaff = ["MODERATOR", "ADMIN", "SUPER_ADMIN"].includes(req.user!.role);
     if (listing.userId !== req.user!.id && !isStaff) throw new HttpError(403, "Bu elanı silmək icazəniz yoxdur");
     await prisma.listing.update({ where: { id: listing.id }, data: { status: "DELETED" } });

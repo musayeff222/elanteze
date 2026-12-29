@@ -11,6 +11,7 @@ import { formatPrice, formatWhen, fullName } from "../format";
 import { ChatMessage, Conversation, User } from "../types";
 
 type Thread = {
+  hasMore: boolean;
   messages: ChatMessage[];
   conversation: {
     id: string;
@@ -45,6 +46,19 @@ export function MessagesPage() {
     enabled: Boolean(id),
     queryFn: () => api<Thread>(`/api/conversations/${id}/messages`),
   });
+  const [history, setHistory] = useState<{id:string; rows:ChatMessage[]; more:boolean}>();
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const older = history?.id === id ? history : undefined;
+  const rows = Array.from(new Map([...(older?.rows || []), ...(thread.data?.messages || [])].map(m => [m.id,m])).values());
+  async function loadOlder() {
+    if (!id || !rows.length || loadingHistory) return;
+    setLoadingHistory(true);
+    try {
+      const page = await api<Thread>('/api/conversations/'+id+'/messages?before='+encodeURIComponent(rows[0].id));
+      setHistory({id, rows:[...page.messages,...rows], more:page.hasMore});
+    } catch { push("Əvvəlki mesajlar yüklənmədi"); }
+    finally { setLoadingHistory(false); }
+  }
   const lastMessage = thread.data?.messages[thread.data.messages.length - 1];
   useEffect(() => {
     if (import.meta.env.VITE_HTTP_CHAT !== "true" || !id || !lastMessage || lastMessage.mine || lastMessage.seenAt) return;
@@ -92,7 +106,7 @@ export function MessagesPage() {
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth" });
-  }, [thread.data?.messages.length, typing]);
+  }, [id, lastMessage?.id, typing]);
 
   const items = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -225,7 +239,7 @@ export function MessagesPage() {
               <div className="min-w-0 flex-1">
                 <Link to={`/elan/${thread.data.conversation.listing.slug}`} className="block truncate font-semibold">{thread.data.conversation.listing.title}</Link>
                 <p className="truncate text-xs text-mist">
-                  {formatPrice(Number(thread.data.conversation.listing.price))} · {fullName(other)} · {other.isOnline ? "onlayn" : "oflayn"}
+                  {formatPrice(Number(thread.data.conversation.listing.price))} · {fullName(other)}{import.meta.env.VITE_HTTP_CHAT === "true" ? "" : other.isOnline ? " · onlayn" : " · oflayn"}
                 </p>
               </div>
               <Link to={`/istifadeci/${other.id}`} className="hidden text-sm font-semibold text-brand-800 sm:inline">Profil</Link>
@@ -233,7 +247,8 @@ export function MessagesPage() {
             </div>
             <div className="flex-1 space-y-2 overflow-auto bg-[#f7f8f8] p-4">
               {thread.data.messages.length === 0 ? <p className="text-center text-sm text-mist">İlk mesajı siz yazın.</p> : null}
-              {thread.data.messages.map((message) => (
+              {(older?.more ?? thread.data.hasMore) && <button type="button" className="mx-auto block p-3 text-brand-700" disabled={loadingHistory} onClick={loadOlder}>{loadingHistory ? "Yüklənir…" : "Əvvəlki mesajlar"}</button>}
+              {rows.map((message) => (
                 <div key={message.id} className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${message.mine ? "ml-auto bg-brand-700 text-white" : "bg-white"}`}>
                   {message.imageUrl ? <img src={message.imageUrl} alt="" className="mb-2 max-h-48 rounded-xl" /> : null}
                   {message.body ? <p className="whitespace-pre-wrap">{message.body}</p> : null}

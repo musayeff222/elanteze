@@ -1,3 +1,4 @@
+import { publicListing } from "../services/visibility";
 import { Router } from "express";
 import { HttpError } from "../lib/errors";
 import { prisma } from "../lib/prisma";
@@ -13,7 +14,7 @@ favoriteRouter.get(
   "/",
   asyncHandler(async (req, res) => {
     const rows = await prisma.favorite.findMany({
-      where: { userId: req.user!.id, listing: { status: { in: ["ACTIVE", "SOLD"] } } },
+      where: { userId: req.user!.id, listing: publicListing() },
       include: { listing: { include: favoriteInclude(req.user!.id) } },
       orderBy: { createdAt: "desc" },
     });
@@ -24,7 +25,7 @@ favoriteRouter.get(
 favoriteRouter.post(
   "/:listingId",
   asyncHandler(async (req, res) => {
-    const listing = await prisma.listing.findUnique({ where: { id: req.params.listingId } });
+    const listing = await prisma.listing.findFirst({ where: { ...publicListing(), id: req.params.listingId } });
     if (!listing || listing.status !== "ACTIVE") throw new HttpError(404, "Elan tapılmadı");
     await prisma.favorite.upsert({
       where: { userId_listingId: { userId: req.user!.id, listingId: listing.id } },

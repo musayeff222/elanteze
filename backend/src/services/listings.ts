@@ -1,4 +1,5 @@
 import { ItemCondition, ListingStatus, Prisma } from "@prisma/client";
+import { publicListing } from "./visibility";
 import { config } from "../config";
 import { HttpError } from "../lib/errors";
 import { prisma } from "../lib/prisma";
@@ -120,7 +121,7 @@ export async function createListing(
   assertUploads(images, videos);
   const taxonomy = await resolveTaxonomy(input);
   const settings = await getSettings();
-  const status: ListingStatus = settings.autoApproveListings === "true" ? "ACTIVE" : "PENDING";
+
   const coverIndex = Math.max(
     0,
     images.findIndex((image) => image.isCover),
@@ -128,6 +129,7 @@ export async function createListing(
   const expiresAt = new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000);
   const user = await prisma.user.findUnique({ where: { id: userId } });
 
+  const status: ListingStatus = settings.autoApproveListings === "true" && (user?.emailVerified || user?.phoneVerified) ? "ACTIVE" : "PENDING";
   const created = await prisma.listing.create({
     data: {
       title: sanitizeText(input.title),
@@ -211,7 +213,7 @@ export async function queryListings(params: {
   const limit = Math.min(50, Math.max(1, params.limit || 20));
   const folded = params.q ? foldAz(params.q) : "";
   const where: Prisma.ListingWhereInput = {
-    status: params.status || "ACTIVE",
+    ...publicListing(params.status === "SOLD" ? "SOLD" : "ACTIVE"),
   };
   if (params.sellerId) where.userId = params.sellerId;
   if (params.featured) where.isFeatured = true;
@@ -276,7 +278,7 @@ export async function getListingBySlugOrId(idOrSlug: string, viewerId?: string, 
     ? await prisma.user.findUnique({ where: { id: viewerId }, select: { role: true } })
     : null;
   const isStaff = viewer && ["MODERATOR", "ADMIN", "SUPER_ADMIN"].includes(viewer.role);
-  if (listing.status !== "ACTIVE" && !isOwner && !isStaff) {
+  if (!isOwner && !isStaff && (listing.status !== "ACTIVE" || listing.expiresAt <= new Date() || listing.user.isBlocked || listing.user.deletedAt)) {
     throw new HttpError(404, "Elan tapılmadı");
   }
   if (countView && listing.status === "ACTIVE" && !isOwner) {
@@ -322,7 +324,7 @@ export async function updateListing(
 
   if (input.images) assertUploads(input.images, input.videos || []);
   const priceChanged = input.price !== undefined && Number(existing.price) !== input.price;
-  const resubmit = !isStaff && (existing.status === "REJECTED" || existing.status === "EXPIRED");
+  const resubmit = !isStaff && ["ACTIVE", "REJECTED", "EXPIRED"].includes(existing.status);
 
   const data: Prisma.ListingUpdateInput = {
     category: { connect: { id: taxonomy.category.id } },
@@ -337,10 +339,9 @@ export async function updateListing(
   if (input.brand !== undefined) data.brand = input.brand ? sanitizeText(input.brand) : null;
   if (input.phone) data.phone = input.phone;
   if (resubmit) {
-    const settings = await getSettings();
-    data.status = settings.autoApproveListings === "true" ? "ACTIVE" : "PENDING";
+    data.status = "PENDING";
     data.rejectionReason = null;
-    data.expiresAt = new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000);
+    if (existing.status !== "ACTIVE") data.expiresAt = new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000);
     data.expiryNotified = false;
   }
 
@@ -413,7 +414,7 @@ export async function similarListings(listingId: string, viewerId?: string) {
   const rows = await prisma.listing.findMany({
     where: {
       id: { not: listingId },
-      status: "ACTIVE",
+      ...publicListing(),
       OR: [
         { subcategoryId: listing.subcategoryId || undefined },
         { categoryId: listing.categoryId },
@@ -430,10 +431,13 @@ export async function runExpiryJob() {
   const now = new Date();
   const soon = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   const expiring = await prisma.listing.findMany({
+    take: 25,
     where: { status: "ACTIVE", expiryNotified: false, expiresAt: { lte: soon, gt: now } },
     select: { id: true, userId: true, title: true, slug: true },
   });
   for (const listing of expiring) {
+    const claimed = await prisma.listing.updateMany({where:{id:listing.id,status:"ACTIVE",expiryNotified:false},data:{expiryNotified:true}});
+    if (!claimed.count) continue;
     await notify({
       userId: listing.userId,
       type: "LISTING_EXPIRING",
@@ -441,7 +445,7 @@ export async function runExpiryJob() {
       body: `${listing.title} elanının müddəti 24 saat ərzində bitir.`,
       link: `/hesab`,
     });
-    await prisma.listing.update({ where: { id: listing.id }, data: { expiryNotified: true } });
+
   }
   await prisma.listing.updateMany({
     where: { status: "ACTIVE", expiresAt: { lte: now } },

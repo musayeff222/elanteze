@@ -50,12 +50,14 @@ export function SearchPage() {
 
   useEffect(() => {
     setDraft(params.get("q") || "");
-  }, [params]);
+  }, [params.get("q")]);
 
   function setParam(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
+    if (key === "seher") next.delete("rayon");
+    if (key === "kateqoriya") next.delete("alt");
     if (key !== "sehife") next.delete("sehife");
     setParams(next);
   }
@@ -63,6 +65,7 @@ export function SearchPage() {
   function onSearch(event: FormEvent) {
     event.preventDefault();
     setParam("q", draft.trim());
+    setMobileFilters(false);
   }
 
   const selectedCity = cities.data?.items.find((item) => item.slug === params.get("seher") || item.id === params.get("seher"));
@@ -82,7 +85,8 @@ export function SearchPage() {
       </div>
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <aside className={`${mobileFilters ? "fixed inset-0 z-50 overflow-auto bg-white p-4" : "hidden"} lg:static lg:block lg:bg-transparent lg:p-0`}>
-          <form onSubmit={onSearch} className="card space-y-3 p-4">
+          <form onSubmit={onSearch} className="card space-y-3 p-4 pb-24 lg:pb-4">
+            <button type="button" className="float-right lg:hidden" onClick={() => setMobileFilters(false)}>Bağla ×</button>
             <input className={inputClass} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Məhsul, marka və ya xidmət axtar..." />
             <select className={inputClass} value={params.get("kateqoriya") || category} onChange={(event) => {
               if (slug) navigate(`/axtaris?kateqoriya=${event.target.value}`);
@@ -93,7 +97,7 @@ export function SearchPage() {
                 <option key={item.id} value={item.slug}>{item.name}</option>
               ))}
             </select>
-            <select className={inputClass} value={params.get("seher") || ""} onChange={(event) => { setParam("seher", event.target.value); setParam("rayon", ""); }}>
+            <select className={inputClass} value={params.get("seher") || ""} onChange={(event) => { setParam("seher", event.target.value); }}>
               <option value="">Bütün şəhərlər</option>
               {cities.data?.items.map((item) => (
                 <option key={item.id} value={item.slug}>{item.name}</option>
@@ -144,6 +148,7 @@ export function SearchPage() {
           </form>
         </aside>
         <div>
+          {listings.isError && <button onClick={() => listings.refetch()}>Axtarış alınmadı. Yenidən cəhd et</button>}
           {listings.isLoading ? <FullSpinner /> : null}
           {listings.data && listings.data.items.length === 0 ? <Empty title="Elan tapılmadı" text="Filteri dəyişib yenidən yoxlayın." /> : null}
           {listings.data ? <ListingGrid items={listings.data.items} /> : null}
@@ -155,3 +160,4 @@ export function SearchPage() {
     </div>
   );
 }
+

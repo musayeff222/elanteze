@@ -6,7 +6,7 @@ type AuthContextValue = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
-  register: (payload: { firstName: string; lastName: string; phone: string; email: string; password: string }) => Promise<{ user: User; devEmailToken?: string; devPhoneCode?: string }>;
+  register: (payload: { firstName: string; lastName: string; phone: string; email: string; password: string }) => Promise<{ user: User; message:string; devEmailToken?: string; devPhoneCode?: string }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 };
@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const register = useCallback(async (payload: { firstName: string; lastName: string; phone: string; email: string; password: string }) => {
-    const data = await api<{ user: User; devEmailToken?: string; devPhoneCode?: string }>("/api/auth/register", {
+    const data = await api<{ user: User; message:string; devEmailToken?: string; devPhoneCode?: string }>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
     });
@@ -59,3 +59,4 @@ export function useAuth() {
   if (!ctx) throw new Error("AuthProvider yoxdur");
   return ctx;
 }
+

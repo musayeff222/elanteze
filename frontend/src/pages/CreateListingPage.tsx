@@ -28,6 +28,8 @@ export function CreateListingPage() {
   const [cityId, setCityId] = useState("");
   const [districtId, setDistrictId] = useState("");
   const [phone, setPhone] = useState("");
+  const [uploads,setUploads]=useState(0);
+  async function track(work:Promise<void>){setUploads(n=>n+1);try{await work}finally{setUploads(n=>n-1)}}
   const [busy, setBusy] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [listingId, setListingId] = useState<string | null>(null);
@@ -100,6 +102,7 @@ export function CreateListingPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (uploads || busy) return push("Yükləmə tamamlanana qədər gözləyin");
     if (!images.length) {
       push("Ən azı bir şəkil əlavə edin");
       setStep(0);
@@ -130,7 +133,7 @@ export function CreateListingPage() {
       const method = listingId ? "PATCH" : "POST";
       const data = await api<{ listing: Listing; message: string }>(path, { method, body: JSON.stringify(payload) });
       push(data.message);
-      navigate(`/elan/${data.listing.slug}`);
+      navigate((data.listing as Listing).status === "PENDING" ? "/hesab" : "/elan/"+data.listing.slug);
     } catch (error) {
       push(error instanceof Error ? error.message : "Elan saxlanmadı");
     } finally {
@@ -142,6 +145,7 @@ export function CreateListingPage() {
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
+      {uploads>0 && <p role="status">Fayllar yüklənir…</p>}
       <Seo title={listingId ? "Elanı redaktə et" : "Elan yerləşdir"} />
       <h1 className="text-3xl font-extrabold">{listingId ? "Elanı redaktə et" : "Elan yerləşdir"}</h1>
       <div className="flex gap-2 text-sm">
@@ -166,7 +170,7 @@ export function CreateListingPage() {
             <p className="text-sm text-mist">JPG, PNG və ya WEBP. Ən çox 10 şəkil, hər biri 8 MB.</p>
             <label className="mt-3 inline-block cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-semibold">
               Fayl seç
-              <input className="hidden" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => event.target.files && void addFiles(event.target.files)} />
+              <input className="hidden" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => event.target.files && void track(addFiles(event.target.files))} />
             </label>
           </div>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -193,8 +197,8 @@ export function CreateListingPage() {
             ))}
           </div>
           <label className="block text-sm">
-            Video (istəyə bağlı, MP4/WEBM, 30 MB)
-            <input className="mt-2 block" type="file" accept="video/mp4,video/webm" onChange={(event) => event.target.files?.[0] && void addVideo(event.target.files[0])} />
+            Video (istəyə bağlı, MP4/WEBM, {import.meta.env.VITE_HTTP_CHAT==="true" ? 4 : 30} MB)
+            <input className="mt-2 block" type="file" accept="video/mp4,video/webm" onChange={(event) => event.target.files?.[0] && void track(addVideo(event.target.files[0]))} />
           </label>
           {videoUrl ? <p className="text-sm text-brand-700">Video yükləndi</p> : null}
         </section>
@@ -259,9 +263,10 @@ export function CreateListingPage() {
         {step < 3 ? (
           <Button type="button" onClick={() => setStep((value) => value + 1)}>Davam et</Button>
         ) : (
-          <Button type="submit" disabled={busy}>{busy ? "Göndərilir..." : "Elanı yayımla"}</Button>
+          <Button type="submit" disabled={busy || uploads>0}>{busy ? "Göndərilir..." : "Elanı yayımla"}</Button>
         )}
       </div>
     </form>
   );
 }
+

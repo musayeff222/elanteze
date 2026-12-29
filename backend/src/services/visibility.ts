@@ -1,0 +1,6 @@
+import { Prisma } from "@prisma/client";
+
+export function publicListing(status: "ACTIVE" | "SOLD" = "ACTIVE"): Prisma.ListingWhereInput {
+  return { status, user: { deletedAt: null, isBlocked: false },
+    ...(status === "ACTIVE" ? { expiresAt: { gt: new Date() } } : {}) };
+}

@@ -277,18 +277,19 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function AdminUsersPage() {
+  const [page,setPage] = useState(1);
   const [q, setQ] = useState("");
   const [role, setRole] = useState("");
   const query = useQuery({
-    queryKey: ["admin-users", q, role],
-    queryFn: () => api<{ items: (User & { emailVerified?: boolean; phoneVerified?: boolean; _count?: { listings: number } })[] }>(`/api/admin/users?q=${encodeURIComponent(q)}&role=${role}`),
+    queryKey: ["admin-users", q, role, page],
+    queryFn: () => api<{ pages:number; total:number; items: (User & { emailVerified?: boolean; phoneVerified?: boolean; _count?: { listings: number } })[] }>(`/api/admin/users?page=${page}&q=${encodeURIComponent(q)}&role=${role}`),
   });
   return (
     <AdminOnly>
       <PageTitle title="İstifadəçilər" text="Axtar, rolunu dəyiş, blokla." />
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-        <input className="rounded-2xl border border-black/10 px-3 py-2 text-sm" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Ad, e-poçt və ya telefon" />
-        <select className="rounded-2xl border border-black/10 px-3 py-2 text-sm" value={role} onChange={(event) => setRole(event.target.value)}>
+        <input className="rounded-2xl border border-black/10 px-3 py-2 text-sm" value={q} onChange={(event) => {setPage(1); setQ(event.target.value)}} placeholder="Ad, e-poçt və ya telefon" />
+        <select className="rounded-2xl border border-black/10 px-3 py-2 text-sm" value={role} onChange={(event) => {setPage(1); setRole(event.target.value)}}>
           <option value="">Bütün rollar</option>
           {Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -312,6 +313,11 @@ export function AdminUsersPage() {
           </tbody>
         </table>
       </div>
+      {query.data && <div className="flex justify-center gap-4 py-4">
+        <button disabled={page<=1} onClick={()=>setPage(page-1)}>← Əvvəlki</button>
+        <span>{page} / {query.data.pages} · {query.data.total} nəfər</span>
+        <button disabled={page>=query.data.pages} onClick={()=>setPage(page+1)}>Növbəti →</button>
+      </div>}
     </AdminOnly>
   );
 }
@@ -618,12 +624,13 @@ type ConversationRow = {
 };
 
 export function AdminConversationsPage() {
+  const [chatPage,setChatPage] = useState(1);
   const { id } = useParams();
   const list = useQuery({ queryKey: ["admin-chats"], queryFn: () => api<{ items: ConversationRow[] }>("/api/admin/conversations") });
   const detail = useQuery({
-    queryKey: ["admin-chat", id],
+    queryKey: ["admin-chat", id, chatPage],
     enabled: Boolean(id),
-    queryFn: () => api<{ conversation: { listing: { title: string; slug: string }; buyer: { firstName: string; lastName: string }; seller: { firstName: string; lastName: string }; messages: { id: string; body?: string | null; imageUrl?: string | null; createdAt: string; sender: { firstName: string; lastName: string } }[] } }>(`/api/admin/conversations/${id}`),
+    queryFn: () => api<{ conversation: { hasMore:boolean; listing: { title: string; slug: string }; buyer: { firstName: string; lastName: string }; seller: { firstName: string; lastName: string }; messages: { id: string; body?: string | null; imageUrl?: string | null; createdAt: string; sender: { firstName: string; lastName: string } }[] } }>(`/api/admin/conversations/${id}?page=${chatPage}`),
   });
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
@@ -631,7 +638,7 @@ export function AdminConversationsPage() {
         <PageTitle title="Yazışmalar" text="Yalnız baxış. Mesaj göndərilmir." />
         <div className="space-y-2">
           {list.data?.items.map((item) => (
-            <Link key={item.id} to={`/admin/yazismalar/${item.id}`} className={`block rounded-2xl border bg-white p-3 text-sm ${item.id === id ? "border-[#0c1412]" : "border-black/5"}`}>
+            <Link onClick={()=>setChatPage(1)} key={item.id} to={`/admin/yazismalar/${item.id}`} className={`block rounded-2xl border bg-white p-3 text-sm ${item.id === id ? "border-[#0c1412]" : "border-black/5"}`}>
               <div className="font-semibold">{item.listing.title}</div>
               <div className="text-mist">{item.buyer.firstName} → {item.seller.firstName} · {item._count.messages} mesaj</div>
               <div className="truncate">{item.messages[0]?.body || "Şəkil və ya boş mesaj"}</div>
@@ -645,6 +652,8 @@ export function AdminConversationsPage() {
           <div className="space-y-3">
             <Link className="font-bold" to={`/elan/${detail.data.conversation.listing.slug}`}>{detail.data.conversation.listing.title}</Link>
             <p className="text-sm text-mist">{detail.data.conversation.buyer.firstName} və {detail.data.conversation.seller.firstName}</p>
+            <div className="flex justify-between"><button disabled={!detail.data.conversation.hasMore} onClick={()=>setChatPage(chatPage+1)}>← Əvvəlki</button>
+            <button disabled={chatPage===1} onClick={()=>setChatPage(chatPage-1)}>Daha yeni →</button></div>
             {detail.data.conversation.messages.map((message) => (
               <article key={message.id} className="rounded-2xl bg-[#f4f6f8] px-3 py-2 text-sm">
                 <div className="text-xs font-semibold">{message.sender.firstName} {message.sender.lastName}</div>
@@ -797,3 +806,4 @@ export function AdminSettingsPage() {
 }
 
 export { AdminListingsPage } from "./AdminListings";
+

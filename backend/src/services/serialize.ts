@@ -13,6 +13,7 @@ const listingWithCard = Prisma.validator<Prisma.ListingDefaultArgs>()({
     user: {
       select: {
         id: true,
+        isBlocked: true, deletedAt: true,
         firstName: true,
         lastName: true,
         avatarUrl: true,

@@ -60,7 +60,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
 
-  console.error(err);
+  console.error("Request failed", _req.method, _req.route?.path, err instanceof Error ? err.name : "UnknownError");
   res.status(500).json({
     message: "Daxili server xətası",
     ...(config.isProd ? {} : { detail: err instanceof Error ? err.message : "naməlum" }),

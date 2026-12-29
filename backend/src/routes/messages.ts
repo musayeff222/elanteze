@@ -1,3 +1,4 @@
+import { publicListing } from "../services/visibility";
 import { Router } from "express";
 import { HttpError } from "../lib/errors";
 import { isManagedUpload } from "../lib/media";
@@ -51,15 +52,14 @@ conversationRouter.get(
         },
         buyer: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
         seller: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
-        messages: { orderBy: { createdAt: "desc" }, take: 1 },
+        _count: { select: { messages: { where: { senderId: {not:req.user!.id}, seenAt:null } } } },
+        messages: { orderBy: [{ createdAt: "desc" }, {id:"desc"}], take: 1 },
       },
       orderBy: { lastMessageAt: "desc" },
     });
     const items = await Promise.all(
       rows.map(async (row) => {
-        const unread = await prisma.message.count({
-          where: { conversationId: row.id, senderId: { not: req.user!.id }, seenAt: null },
-        });
+        const unread = row._count.messages;
         const other = row.buyerId === req.user!.id ? row.seller : row.buyer;
         return {
           id: row.id,
@@ -81,7 +81,7 @@ conversationRouter.post(
   "/",
   asyncHandler(async (req, res) => {
     const listingId = String(req.body.listingId || "");
-    const listing = await prisma.listing.findUnique({ where: { id: listingId } });
+    const listing = await prisma.listing.findFirst({ where: { ...publicListing(), id: listingId } });
     if (!listing || listing.status !== "ACTIVE") throw new HttpError(404, "Elan tapılmadı");
     if (listing.userId === req.user!.id) throw new HttpError(400, "Öz elanınıza mesaj yaza bilməzsiniz");
     const conversation = await prisma.conversation.upsert({
@@ -99,10 +99,15 @@ conversationRouter.get(
     const conversation = await assertMember(req.params.id, req.user!.id);
     const messages = await prisma.message.findMany({
       where: { conversationId: conversation.id },
-      orderBy: { createdAt: "asc" },
-      take: 200,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...(typeof req.query.before === "string" && req.query.before ? {cursor:{id:req.query.before}, skip:1} : {}),
+      take: 201,
     });
+    const hasMore = messages.length > 200;
+    if (hasMore) messages.pop();
+    messages.reverse();
     res.json({
+      hasMore,
       conversation: {
         id: conversation.id,
         listing: { ...conversation.listing, price: Number(conversation.listing.price) },
@@ -136,10 +141,14 @@ messageRouter.get(
     await assertMember(conversationId, req.user!.id);
     const messages = await prisma.message.findMany({
       where: { conversationId },
-      orderBy: { createdAt: "asc" },
-      take: 200,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...(typeof req.query.before === "string" && req.query.before ? {cursor:{id:req.query.before}, skip:1} : {}),
+      take: 201,
     });
-    res.json({ items: messages.map((message) => ({ ...message, mine: message.senderId === req.user!.id })) });
+    const hasMore = messages.length > 200;
+    if (hasMore) messages.pop();
+    messages.reverse();
+    res.json({ hasMore, items: messages.map((message) => ({ ...message, mine: message.senderId === req.user!.id })) });
   }),
 );
 
@@ -153,7 +162,7 @@ messageRouter.post(
 
     let conversationId = body.conversationId;
     if (!conversationId && body.listingId) {
-      const listing = await prisma.listing.findUnique({ where: { id: body.listingId } });
+      const listing = await prisma.listing.findFirst({ where: { ...publicListing(), id: body.listingId } });
       if (!listing || listing.status !== "ACTIVE") throw new HttpError(404, "Elan tapılmadı");
       if (listing.userId === req.user!.id) throw new HttpError(400, "Öz elanınıza mesaj yaza bilməzsiniz");
       const conversation = await prisma.conversation.upsert({

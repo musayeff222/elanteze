@@ -5,6 +5,7 @@ import { api, uploadFile } from "../api";
 import { ListingGrid } from "../components/ListingCard";
 import { Seo } from "../components/Seo";
 import { Button, Empty, Field, FullSpinner, inputClass } from "../components/ui";
+import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { formatDate, formatPrice } from "../format";
@@ -55,6 +56,7 @@ export function NotificationsPage() {
 }
 
 export function AccountPage() {
+  const {settings}=useSettings();
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") || "elanlar";
   const { user, refreshUser } = useAuth();
@@ -166,16 +168,17 @@ export function AccountPage() {
             </label>
             <p className="text-xs text-mist">Qeydiyyat: {formatDate(user?.createdAt)} · E-poçt: {user?.emailVerified ? "təsdiqli" : "təsdiqsiz"} · Telefon: {user?.phoneVerified ? "təsdiqli" : "təsdiqsiz"}</p>
             <Button type="submit">Yadda saxla</Button>
-            {!user?.emailVerified ? <Button type="button" variant="ghost" onClick={async () => {
-              const data = await api<{ message: string; devVerifyLink?: string }>("/api/auth/resend-email", { method: "POST" });
-              push(data.devVerifyLink || data.message);
+            {settings.staging && !user?.emailVerified && <p className="text-sm">Test rejimi · Elanlar admin təsdiqindən sonra yayımlanır.</p>}
+            {settings.emailEnabled && !user?.emailVerified ? <Button type="button" variant="ghost" onClick={async () => {
+              try { const data = await api<{ message: string; devVerifyLink?: string }>("/api/auth/resend-email", { method: "POST" });
+              push(data.devVerifyLink || data.message); } catch(e){push((e as Error).message)}
             }}>E-poçt təsdiqi göndər</Button> : null}
-            {!user?.phoneVerified ? (
+            {settings.smsEnabled && !user?.phoneVerified ? (
               <div className="space-y-2">
                 <Button type="button" variant="ghost" onClick={async () => {
-                  const data = await api<{ message: string; devPhoneCode?: string }>("/api/auth/resend-phone", { method: "POST" });
+                  try { const data = await api<{ message: string; devPhoneCode?: string }>("/api/auth/resend-phone", { method: "POST" });
                   if (data.devPhoneCode) setDevCode(data.devPhoneCode);
-                  push(data.message);
+                  push(data.message); } catch(e){push((e as Error).message)}
                 }}>Telefon kodu göndər</Button>
                 {devCode ? <p className="text-sm">Kod: {devCode}</p> : null}
                 <div className="flex gap-2">
@@ -233,3 +236,4 @@ export function AccountPage() {
     </div>
   );
 }
+

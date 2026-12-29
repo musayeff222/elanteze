@@ -910,13 +910,15 @@ adminRouter.get(
         listing: { select: { id: true, title: true, slug: true, price: true } },
         buyer: { select: { id: true, firstName: true, lastName: true, email: true } },
         seller: { select: { id: true, firstName: true, lastName: true, email: true } },
-        messages: { orderBy: { createdAt: "asc" }, take: 200, include: { sender: { select: { firstName: true, lastName: true } } } },
+        messages: { orderBy: [{ createdAt: "desc" },{id:"desc"}], skip: Math.max(0, Math.trunc(Number(req.query.page) || 1) - 1) * 200, take: 201, include: { sender: { select: { firstName: true, lastName: true } } } },
       },
     });
     if (!conversation) throw new HttpError(404, "Yazışma tapılmadı");
     res.json({
       conversation: {
         ...conversation,
+        hasMore: conversation.messages.length > 200,
+        messages: conversation.messages.slice(0,200).reverse(),
         listing: { ...conversation.listing, price: Number(conversation.listing.price) },
       },
     });

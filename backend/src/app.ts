@@ -1,3 +1,4 @@
+import { publicListing } from "./services/visibility";
 import compression from "compression";
 import path from "path";
 import fs from "fs";
@@ -63,6 +64,7 @@ export function createApp() {
     app.use("/api/auth/login", authLimiter);
     app.use("/api/auth/register", authLimiter);
     app.use("/api/auth/forgot-password", authLimiter);
+    app.use(["/api/auth/verify-phone","/api/auth/resend-phone","/api/auth/resend-email"], authLimiter);
   }
 
   app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: "ALVER API" }));
@@ -71,9 +73,9 @@ export function createApp() {
     try {
       const { prisma } = await import("./lib/prisma");
       const listings = await prisma.listing.findMany({
-        where: { status: "ACTIVE" },
+        where: publicListing(),
         select: { slug: true, updatedAt: true },
-        take: 500,
+        take: 49999,
         orderBy: { updatedAt: "desc" },
       });
       const urls = listings
@@ -87,6 +89,17 @@ export function createApp() {
       next(error);
     }
   });
+  if (process.env.VERCEL) {
+    let nextCheck=0;
+    app.get(["/api/home","/api/listings/mine","/api/admin/listings"], asyncHandler(async (_req,_res,next)=>{
+      if(Date.now()>nextCheck){
+        nextCheck=Date.now()+15*60*1000;
+        try { await (await import("./services/listings")).runExpiryJob(); }
+        catch { nextCheck=0; console.error("Listing expiry job failed"); }
+      }
+      next();
+    }));
+  }
   app.use("/api", apiRouter);
   if (process.env.SERVE_FRONTEND === "true") {
     const frontendDir = path.resolve(process.env.FRONTEND_DIST || "../frontend/dist");
