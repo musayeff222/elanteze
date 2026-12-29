@@ -6,6 +6,7 @@ html,
 body,
 #root {
   min-height: 100%;
+  overflow-wrap: anywhere;
 }
 
 body {
@@ -28,4 +29,12 @@ textarea {
 
 .card {
   @apply rounded-2xl bg-white shadow-card;
+}
+
+
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]), textarea, main select {font-size: 16px;}
+  main, main section, main article, main aside {min-width: 0;}
+  nav.fixed.bottom-0 {padding-bottom: env(safe-area-inset-bottom);}
+  main {padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));}
 }

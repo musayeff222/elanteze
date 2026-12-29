@@ -1,3 +1,4 @@
+import { t,lang } from "../i18n";
 import {
   Bell,
   Heart,
@@ -121,13 +122,16 @@ export function Layout() {
       <header className="sticky top-0 z-40 border-b border-black/5 bg-white/90 backdrop-blur">
         <div className="container-app flex h-[72px] items-center gap-3">
           <Logo />
+          <select aria-label="Dil / Language" className="rounded-lg border bg-white px-1 py-2 text-xs font-bold" value={lang} onChange={e=>{localStorage.setItem("alver_language",e.target.value);window.location.reload()}}>
+            {["az","tr","ru","en"].map(l=><option key={l} value={l}>{l.toUpperCase()}</option>)}
+          </select>
           <form onSubmit={onSearch} className="relative hidden min-w-0 flex-1 md:block">
             <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mist" size={18} />
             <input
               value={q}
               onChange={(event) => setQ(event.target.value)}
               onFocus={() => suggestions.listings.length + suggestions.categories.length > 0 && setOpenSuggest(true)}
-              placeholder="Məhsul, marka və ya xidmət axtar..."
+              placeholder={t("Məhsul, marka və ya xidmət axtar...")}
               className="w-full rounded-full border border-black/10 bg-paper py-3 pl-11 pr-4 text-sm outline-none ring-brand-600 focus:ring-2"
             />
             {openSuggest && (suggestions.listings.length > 0 || suggestions.categories.length > 0) ? (
@@ -162,12 +166,12 @@ export function Layout() {
             ) : null}
           </form>
           <Link to="/elan-yerlesdir" className="hidden items-center gap-2 rounded-full bg-ambercta px-4 py-2.5 text-sm font-bold text-ink md:inline-flex">
-            <Plus size={16} /> Elan yerləşdir
+            <Plus size={16} /> {t("Elan yerləşdir")}
           </Link>
           <nav className="ml-auto hidden items-center gap-1 md:flex">
-            <IconLink to="/favoriler" label="Favorilər" icon={<Heart size={20} />} />
-            <IconLink to="/mesajlar" label="Mesajlar" icon={<MessageCircle size={20} />} badge={badges.messages} />
-            <IconLink to="/bildirisler" label="Bildirişlər" icon={<Bell size={20} />} badge={badges.notifications} />
+            <IconLink to="/favoriler" label={t("Favorilər")} icon={<Heart size={20} />} />
+            <IconLink to="/mesajlar" label={t("Mesajlar")} icon={<MessageCircle size={20} />} badge={badges.messages} />
+            <IconLink to="/bildirisler" label={t("Bildirişlər")} icon={<Bell size={20} />} badge={badges.notifications} />
             {user ? (
               <div className="group relative">
                 <Link to="/hesab" className="flex items-center gap-2 rounded-full px-2 py-1.5 hover:bg-paper">
@@ -176,10 +180,10 @@ export function Layout() {
                 </Link>
                 <div className="invisible absolute right-0 top-12 w-52 rounded-2xl border border-black/5 bg-white p-2 opacity-0 shadow-card transition group-hover:visible group-hover:opacity-100">
                   <Link className="block rounded-xl px-3 py-2 text-sm hover:bg-paper" to="/hesab">
-                    Elanlarım
+                    {t("Elanlarım")}
                   </Link>
                   <Link className="block rounded-xl px-3 py-2 text-sm hover:bg-paper" to="/hesab?tab=profil">
-                    Profil
+                    {t("Profil")}
                   </Link>
                   {staff ? (
                     <Link className="block rounded-xl px-3 py-2 text-sm hover:bg-paper" to="/admin">
@@ -187,13 +191,13 @@ export function Layout() {
                     </Link>
                   ) : null}
                   <button className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-paper" type="button" onClick={() => logout()}>
-                    Çıxış
+                    {t("Çıxış")}
                   </button>
                 </div>
               </div>
             ) : (
               <Link to="/giris" className="rounded-full px-3 py-2 text-sm font-semibold hover:bg-paper">
-                Giriş
+                {t("Giriş")}
               </Link>
             )}
           </nav>
@@ -219,7 +223,7 @@ export function Layout() {
         )}
       </header>
 
-      {user && user.emailVerified === false && user.phoneVerified === false ? (
+      {!settings.staging && user && user.emailVerified === false && user.phoneVerified === false ? (
         <div className="bg-amber-50 text-center text-sm text-amber-950">
           <div className="container-app py-2">
             Elan yerləşdirmək üçün e-poçt və ya telefonu təsdiqləyin.{" "}
@@ -238,13 +242,13 @@ export function Layout() {
         <div className="container-app grid gap-6 py-10 md:grid-cols-4">
           <div>
             <Logo />
-            <p className="mt-3 text-sm text-mist">Azərbaycanda yaxınlıqdakı elanları tap, sat və yazış.</p>
+            <p className="mt-3 text-sm text-mist">{t("Azərbaycanda yaxınlıqdakı elanları tap, sat və yazış.")}</p>
           </div>
           <div className="space-y-2 text-sm">
-            <Link className="block" to="/haqqimizda">Haqqımızda</Link>
-            <Link className="block" to="/qaydalar">İstifadə qaydaları</Link>
-            <Link className="block" to="/mexfilik">Məxfilik</Link>
-            <Link className="block" to="/elaqe">Əlaqə</Link>
+            <Link className="block" to="/haqqimizda">{t("Haqqımızda")}</Link>
+            <Link className="block" to="/qaydalar">{t("İstifadə qaydaları")}</Link>
+            <Link className="block" to="/mexfilik">{t("Məxfilik")}</Link>
+            <Link className="block" to="/elaqe">{t("Əlaqə")}</Link>
           </div>
           <div className="space-y-2 text-sm text-mist">
             {settings.phone ? <p>{settings.phone}</p> : null}
@@ -259,11 +263,11 @@ export function Layout() {
       </footer>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-black/10 bg-white md:hidden">
-        <Tab to="/" icon={<Home size={20} />} label="Ana səhifə" />
-        <Tab to="/axtaris" icon={<Search size={20} />} label="Axtarış" />
-        <Tab to="/elan-yerlesdir" icon={<Plus size={20} />} label="Elan" />
-        <Tab to="/mesajlar" icon={<MessageCircle size={20} />} label="Mesajlar" badge={badges.messages} />
-        <Tab to={user ? "/hesab" : "/giris"} icon={<UserRound size={20} />} label="Profil" />
+        <Tab to="/" icon={<Home size={20} />} label={t("Ana səhifə")} />
+        <Tab to="/axtaris" icon={<Search size={20} />} label={t("Axtarış")} />
+        <Tab to="/elan-yerlesdir" icon={<Plus size={20} />} label={t("Elan")} />
+        <Tab to="/mesajlar" icon={<MessageCircle size={20} />} label={t("Mesajlar")} badge={badges.messages} />
+        <Tab to={user ? "/hesab" : "/giris"} icon={<UserRound size={20} />} label={t("Profil")} />
       </nav>
 
       {menu ? (
@@ -280,17 +284,17 @@ export function Layout() {
               setMenu(false);
             }}
           >
-            <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Məhsul, marka və ya xidmət axtar..." className="w-full rounded-2xl border px-4 py-3" />
+            <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={t("Məhsul, marka və ya xidmət axtar...")} className="w-full rounded-2xl border px-4 py-3" />
           </form>
           <div className="mt-4 space-y-2 text-sm font-semibold">
-            <Link onClick={() => setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/favoriler">Favorilər</Link>
-            <Link onClick={() => setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/bildirisler">Bildirişlər</Link>
+            <Link onClick={() => setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/favoriler">{t("Favorilər")}</Link>
+            <Link onClick={() => setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/bildirisler">{t("Bildirişlər")}</Link>
             {user ? (
               <button className="block w-full rounded-xl bg-paper px-3 py-3 text-left" type="button" onClick={() => { setMenu(false); logout(); }}>
-                Çıxış
+                {t("Çıxış")}
               </button>
             ) : (
-              <Link onClick={() => setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/giris">Giriş</Link>
+              <Link onClick={() => setMenu(false)} className="block rounded-xl bg-paper px-3 py-3" to="/giris">{t("Giriş")}</Link>
             )}
           </div>
         </div>

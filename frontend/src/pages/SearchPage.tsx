@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
@@ -59,7 +60,7 @@ export function SearchPage() {
     if (key === "seher") next.delete("rayon");
     if (key === "kateqoriya") next.delete("alt");
     if (key !== "sehife") next.delete("sehife");
-    setParams(next);
+    if(key==="kateqoriya" && slug) navigate("/axtaris?"+next.toString()); else setParams(next);
   }
 
   function onSearch(event: FormEvent) {
@@ -76,46 +77,49 @@ export function SearchPage() {
       <Seo title={categoryName || params.get("q") || "Axtarış"} path={slug ? `/kateqoriya/${slug}` : "/axtaris"} />
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold">{categoryName || "Axtarış"}</h1>
+          <h1 className="text-2xl font-extrabold">{categoryName || t("Axtarış")}</h1>
           <p className="text-sm text-mist">{listings.data ? `${listings.data.total} elan` : ""}</p>
         </div>
         <Button variant="ghost" className="lg:hidden" type="button" onClick={() => setMobileFilters(true)}>
-          <SlidersHorizontal size={16} /> Filter
+          <SlidersHorizontal size={16} /> {t("Filter")}
         </Button>
       </div>
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <aside className={`${mobileFilters ? "fixed inset-0 z-50 overflow-auto bg-white p-4" : "hidden"} lg:static lg:block lg:bg-transparent lg:p-0`}>
           <form onSubmit={onSearch} className="card space-y-3 p-4 pb-24 lg:pb-4">
             <button type="button" className="float-right lg:hidden" onClick={() => setMobileFilters(false)}>Bağla ×</button>
-            <input className={inputClass} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Məhsul, marka və ya xidmət axtar..." />
+            <input className={inputClass} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={t("Məhsul, marka və ya xidmət axtar...")} />
             <select className={inputClass} value={params.get("kateqoriya") || category} onChange={(event) => {
-              if (slug) navigate(`/axtaris?kateqoriya=${event.target.value}`);
-              else setParam("kateqoriya", event.target.value);
+              setParam("kateqoriya", event.target.value);
             }}>
-              <option value="">Bütün kateqoriyalar</option>
+              <option value="">{t("Bütün kateqoriyalar")}</option>
               {categories.data?.items.map((item) => (
                 <option key={item.id} value={item.slug}>{item.name}</option>
               ))}
             </select>
-            <select className={inputClass} value={params.get("seher") || ""} onChange={(event) => { setParam("seher", event.target.value); }}>
-              <option value="">Bütün şəhərlər</option>
+            {categories.data?.items.find(c=>c.slug===category)?.children?.length ? <select aria-label="Alt kateqoriya" className={inputClass} value={params.get("alt")||""} onChange={event=>setParam("alt",event.target.value)}>
+              <option value="">{t("Hamısı")}</option>
+              {categories.data.items.find(c=>c.slug===category)?.children?.map(c=><option key={c.id} value={c.slug}>{c.name}</option>)}
+            </select>:null}
+            <select aria-label="Şəhər" className={inputClass} value={params.get("seher") || ""} onChange={(event) => { setParam("seher", event.target.value); }}>
+              <option value="">{t("Bütün şəhərlər")}</option>
               {cities.data?.items.map((item) => (
                 <option key={item.id} value={item.slug}>{item.name}</option>
               ))}
             </select>
             <select className={inputClass} value={params.get("rayon") || ""} onChange={(event) => setParam("rayon", event.target.value)}>
-              <option value="">Bütün rayonlar</option>
+              <option value="">{t("Bütün rayonlar")}</option>
               {selectedCity?.districts?.map((item) => (
                 <option key={item.id} value={item.slug}>{item.name}</option>
               ))}
             </select>
             <select className={inputClass} value={params.get("veziyyet") || ""} onChange={(event) => setParam("veziyyet", event.target.value)}>
-              <option value="">Vəziyyət</option>
+              <option value="">{t("Vəziyyət")}</option>
               {Object.entries(conditionLabel).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>
-            <input className={inputClass} placeholder="Brend" value={params.get("brend") || ""} onChange={(event) => setParam("brend", event.target.value)} />
+            <input className={inputClass} placeholder={t("Brend")} value={params.get("brend") || ""} onChange={(event) => setParam("brend", event.target.value)} />
             <div className="grid grid-cols-2 gap-2">
               <input className={inputClass} type="number" min={0} placeholder="Min ₼" value={params.get("min") || ""} onChange={(event) => setParam("min", event.target.value)} />
               <input className={inputClass} type="number" min={0} placeholder="Maks ₼" value={params.get("max") || ""} onChange={(event) => setParam("max", event.target.value)} />
@@ -130,27 +134,27 @@ export function SearchPage() {
                 <option key={item.value} value={item.value}>{item.label}</option>
               ))}
             </select>
-            <Button type="submit" className="w-full">Axtar</Button>
+            <Button type="submit" className="w-full">{t("Axtar")}</Button>
             <button
               type="button"
               className="w-full text-sm text-mist"
               onClick={() => {
                 setDraft("");
-                setParams(new URLSearchParams());
+                if(slug) navigate("/axtaris"); else setParams(new URLSearchParams());
                 setMobileFilters(false);
               }}
             >
-              Filteri təmizlə
+              {t("Filteri təmizlə")}
             </button>
             <Button type="button" variant="ghost" className="w-full lg:hidden" onClick={() => setMobileFilters(false)}>
-              Nəticələrə bax
+              {t("Nəticələrə bax")}
             </Button>
           </form>
         </aside>
         <div>
           {listings.isError && <button onClick={() => listings.refetch()}>Axtarış alınmadı. Yenidən cəhd et</button>}
           {listings.isLoading ? <FullSpinner /> : null}
-          {listings.data && listings.data.items.length === 0 ? <Empty title="Elan tapılmadı" text="Filteri dəyişib yenidən yoxlayın." /> : null}
+          {listings.data && listings.data.items.length === 0 ? <Empty title={t("Elan tapılmadı")} text={t("Filteri dəyişib yenidən yoxlayın.")} /> : null}
           {listings.data ? <ListingGrid items={listings.data.items} /> : null}
           {listings.data ? (
             <Pagination page={listings.data.page} pages={listings.data.pages} onPage={(page) => setParam("sehife", String(page))} />

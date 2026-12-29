@@ -1,0 +1,361 @@
+const dictionary:Record<string,string[]> = {
+ "Giriş": [
+  "Giriş",
+  "Вход",
+  "Sign in"
+ ],
+ "Qeydiyyat": [
+  "Kayıt",
+  "Регистрация",
+  "Register"
+ ],
+ "Daxil ol": [
+  "Giriş yap",
+  "Войти",
+  "Sign in"
+ ],
+ "Qeydiyyatdan keç": [
+  "Kayıt ol",
+  "Зарегистрироваться",
+  "Create account"
+ ],
+ "Şifrə": [
+  "Şifre",
+  "Пароль",
+  "Password"
+ ],
+ "E-poçt": [
+  "E-posta",
+  "Почта",
+  "Email"
+ ],
+ "Ad": [
+  "Ad",
+  "Имя",
+  "First name"
+ ],
+ "Soyad": [
+  "Soyad",
+  "Фамилия",
+  "Last name"
+ ],
+ "Şifrəni unutmusunuz?": [
+  "Şifrenizi mi unuttunuz?",
+  "Забыли пароль?",
+  "Forgot password?"
+ ],
+ "Şifrəni unutdum": [
+  "Şifremi unuttum",
+  "Забытый пароль",
+  "Forgot password"
+ ],
+ "Bərpa linki göndər": [
+  "Sıfırlama bağlantısı gönder",
+  "Отправить ссылку",
+  "Send reset link"
+ ],
+ "Yeni şifrə": [
+  "Yeni şifre",
+  "Новый пароль",
+  "New password"
+ ],
+ "Elan yerləşdir": [
+  "İlan ver",
+  "Разместить",
+  "Post an ad"
+ ],
+ "Ana səhifə": [
+  "Ana sayfa",
+  "Главная",
+  "Home"
+ ],
+ "Axtarış": [
+  "Arama",
+  "Поиск",
+  "Search"
+ ],
+ "Elan": [
+  "İlan",
+  "Объявить",
+  "Post"
+ ],
+ "Mesajlar": [
+  "Mesajlar",
+  "Чаты",
+  "Chats"
+ ],
+ "Favorilər": [
+  "Favoriler",
+  "Избранное",
+  "Favorites"
+ ],
+ "Profil": [
+  "Profil",
+  "Профиль",
+  "Profile"
+ ],
+ "Hesabım": [
+  "Hesabım",
+  "Мой аккаунт",
+  "My account"
+ ],
+ "Elanlarım": [
+  "İlanlarım",
+  "Мои объявления",
+  "My listings"
+ ],
+ "Çıxış": [
+  "Çıkış",
+  "Выйти",
+  "Sign out"
+ ],
+ "Bildirişlər": [
+  "Bildirimler",
+  "Уведомления",
+  "Notifications"
+ ],
+ "Məhsul, marka və ya xidmət axtar...": [
+  "Ürün, marka veya hizmet ara…",
+  "Поиск товаров, брендов и услуг…",
+  "Search products, brands or services…"
+ ],
+ "Yaxınlıqdakı elanlar": [
+  "Yakınındaki ilanlar",
+  "Объявления рядом",
+  "Listings near you"
+ ],
+ "Al, sat, yazış. Hamısı bir yerdə.": [
+  "Al, sat, mesajlaş. Hepsi bir arada.",
+  "Покупайте, продавайте и общайтесь.",
+  "Buy, sell and chat in one place."
+ ],
+ "Telefon, elektronika, avtomobil və ev əşyaları. Satıcı ilə birbaşa mesajlaş.": [
+  "Telefon, elektronik, araç ve ev eşyaları. Satıcıyla doğrudan konuş.",
+  "Телефоны, электроника, авто и товары для дома. Пишите продавцам напрямую.",
+  "Phones, electronics, cars and home goods. Chat directly with sellers."
+ ],
+ "Bütün elanlar →": [
+  "Tüm ilanlar →",
+  "Все объявления →",
+  "All listings →"
+ ],
+ "Kateqoriyalar": [
+  "Kategoriler",
+  "Категории",
+  "Categories"
+ ],
+ "Premium elanlar": [
+  "Premium ilanlar",
+  "Премиум",
+  "Premium listings"
+ ],
+ "Tövsiyə olunan elanlar": [
+  "Önerilen ilanlar",
+  "Рекомендуем",
+  "Recommended"
+ ],
+ "Son elanlar": [
+  "Son ilanlar",
+  "Новые объявления",
+  "Latest listings"
+ ],
+ "Populyar elanlar": [
+  "Popüler ilanlar",
+  "Популярное",
+  "Popular listings"
+ ],
+ "Son baxdıqların": [
+  "Son baktıkların",
+  "Вы смотрели",
+  "Recently viewed"
+ ],
+ "Tarixçəni sil": [
+  "Geçmişi sil",
+  "Очистить",
+  "Clear history"
+ ],
+ "Şəhərlərə görə elanlar": [
+  "Şehre göre ilanlar",
+  "По городам",
+  "Browse by city"
+ ],
+ "Hamısı": [
+  "Tümü",
+  "Все",
+  "All"
+ ],
+ "Axtar": [
+  "Ara",
+  "Найти",
+  "Search"
+ ],
+ "Filter": [
+  "Filtre",
+  "Фильтр",
+  "Filter"
+ ],
+ "Filteri təmizlə": [
+  "Filtreyi temizle",
+  "Очистить фильтры",
+  "Clear filters"
+ ],
+ "Nəticələrə bax": [
+  "Sonuçları gör",
+  "Результаты",
+  "View results"
+ ],
+ "Bütün şəhərlər": [
+  "Tüm şehirler",
+  "Все города",
+  "All cities"
+ ],
+ "Bütün rayonlar": [
+  "Tüm ilçeler",
+  "Все районы",
+  "All districts"
+ ],
+ "Bütün kateqoriyalar": [
+  "Tüm kategoriler",
+  "Все категории",
+  "All categories"
+ ],
+ "Elan tapılmadı": [
+  "İlan bulunamadı",
+  "Объявлений нет",
+  "No listings found"
+ ],
+ "Filteri dəyişib yenidən yoxlayın.": [
+  "Filtreleri değiştirip tekrar deneyin.",
+  "Измените фильтры.",
+  "Try different filters."
+ ],
+ "Telefon": [
+  "Telefon",
+  "Телефон",
+  "Phone"
+ ],
+ "Şəhər": [
+  "Şehir",
+  "Город",
+  "City"
+ ],
+ "Brend": [
+  "Marka",
+  "Бренд",
+  "Brand"
+ ],
+ "Vəziyyət": [
+  "Durum",
+  "Состояние",
+  "Condition"
+ ],
+ "Qiymət": [
+  "Fiyat",
+  "Цена",
+  "Price"
+ ],
+ "Başlıq": [
+  "Başlık",
+  "Заголовок",
+  "Title"
+ ],
+ "Təsvir": [
+  "Açıklama",
+  "Описание",
+  "Description"
+ ],
+ "Kateqoriya": [
+  "Kategori",
+  "Категория",
+  "Category"
+ ],
+ "Açıqlama": [
+  "Açıklama",
+  "Описание",
+  "Description"
+ ],
+ "Mesaj yaz": [
+  "Mesaj gönder",
+  "Написать",
+  "Message seller"
+ ],
+ "Telefonu göstər": [
+  "Telefonu göster",
+  "Показать телефон",
+  "Show phone"
+ ],
+ "Təklif et": [
+  "Teklif ver",
+  "Предложить цену",
+  "Make offer"
+ ],
+ "Paylaş": [
+  "Paylaş",
+  "Поделиться",
+  "Share"
+ ],
+ "Şikayət": [
+  "Şikayet",
+  "Жалоба",
+  "Report"
+ ],
+ "Favori": [
+  "Favori",
+  "Сохранить",
+  "Save"
+ ],
+ "Oxşar elanlar": [
+  "Benzer ilanlar",
+  "Похожие объявления",
+  "Similar listings"
+ ],
+ "Digər elanlara bax →": [
+  "Diğer ilanları gör →",
+  "Все объявления →",
+  "More listings →"
+ ],
+ "Etibarlı satıcı": [
+  "Güvenilir satıcı",
+  "Надёжный продавец",
+  "Trusted seller"
+ ],
+ "Aktiv elanlar": [
+  "Aktif ilanlar",
+  "Активные",
+  "Active listings"
+ ],
+ "Satılmış elanlar": [
+  "Satılmış ilanlar",
+  "Продано",
+  "Sold listings"
+ ],
+ "Haqqımızda": [
+  "Hakkımızda",
+  "О нас",
+  "About"
+ ],
+ "Əlaqə": [
+  "İletişim",
+  "Контакты",
+  "Contact"
+ ],
+ "İstifadə qaydaları": [
+  "Kullanım koşulları",
+  "Правила",
+  "Terms"
+ ],
+ "Məxfilik": [
+  "Gizlilik",
+  "Конфиденциальность",
+  "Privacy"
+ ],
+ "Azərbaycanda yaxınlıqdakı elanları tap, sat və yazış.": [
+  "Azerbaycan’da yakınındaki ilanları bul, sat ve mesajlaş.",
+  "Объявления рядом с вами в Азербайджане.",
+  "Local classifieds in Azerbaijan."
+ ]
+};
+const locales=["az","tr","ru","en"];
+export const lang = locales.find(code=>code===localStorage.getItem("alver_language"))||"az";
+document.documentElement.lang=lang;
+export function t(text:string){return dictionary[text]?.[locales.indexOf(lang)-1]??text}

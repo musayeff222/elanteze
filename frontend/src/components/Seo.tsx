@@ -1,3 +1,4 @@
+import { lang } from "../i18n";
 import { useEffect } from "react";
 import { useSettings } from "../context/SettingsContext";
 
@@ -33,7 +34,7 @@ export function Seo({
     upsertMeta("property", "og:description", desc);
     upsertMeta("property", "og:url", url);
     upsertMeta("property", "og:type", "website");
-    upsertMeta("property", "og:locale", "az_AZ");
+    upsertMeta("property", "og:locale", ({az:"az_AZ",tr:"tr_TR",ru:"ru_RU",en:"en_US"} as Record<string,string>)[lang]);
     if (!image) document.querySelector('meta[property="og:image"]')?.remove();
     if (image) {
       upsertMeta("property", "og:image", image.startsWith("http") ? image : `${window.location.origin}${image}`);

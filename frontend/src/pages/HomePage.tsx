@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -55,13 +56,13 @@ export function HomePage() {
           <rect x="84" y="110" width="88" height="121" rx="12" fill="#c2f5de"/><circle cx="128" cy="241" r="4" fill="white"/>
           <path d="m105 174 17 16 29-37" stroke="#167555" strokeWidth="8" fill="none" strokeLinecap="round"/></g>
         </svg>
-        <p className="text-sm text-white/80">Yaxınlıqdakı elanlar</p>
-        <h1 className="mt-2 max-w-xl text-3xl font-extrabold leading-tight md:text-5xl">Al, sat, yazış. Hamısı bir yerdə.</h1>
-        <p className="mt-3 max-w-lg text-white/85">Telefon, elektronika, avtomobil və ev əşyaları. Satıcı ilə birbaşa mesajlaş.</p>
+        <p className="text-sm text-white/80">{t("Yaxınlıqdakı elanlar")}</p>
+        <h1 className="mt-2 max-w-xl text-3xl font-extrabold leading-tight md:text-5xl">{t("Al, sat, yazış. Hamısı bir yerdə.")}</h1>
+        <p className="mt-3 max-w-lg text-white/85">{t("Telefon, elektronika, avtomobil və ev əşyaları. Satıcı ilə birbaşa mesajlaş.")}</p>
         <Link to="/elan-yerlesdir" className="mt-6 inline-flex rounded-full bg-ambercta px-5 py-3 text-sm font-bold text-ink">
-          Elan yerləşdir
+          {t("Elan yerləşdir")}
         </Link>
-        <Link className="ml-3 inline-block py-3 text-sm font-semibold underline underline-offset-4" to="/axtaris">Bütün elanlar →</Link>
+        <Link className="ml-3 inline-block py-3 text-sm font-semibold underline underline-offset-4" to="/axtaris">{t("Bütün elanlar →")}</Link>
       </section>
 
       {banners.data?.items?.length ? (
@@ -82,7 +83,7 @@ export function HomePage() {
       ) : null}
 
       <section>
-        <h2 className="mb-4 text-xl font-bold">Kateqoriyalar</h2>
+        <h2 className="mb-4 text-xl font-bold">{t("Kateqoriyalar")}</h2>
         <div className="grid grid-cols-2 gap-3 min-[375px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-6">
           {data.categories.map((category) => {
             const Icon = categoryIcon(category.icon);
@@ -99,20 +100,20 @@ export function HomePage() {
         </div>
       </section>
 
-      {data.recommended.some(i=>i.promotion==="PREMIUM") && <Section title="Premium elanlar" items={data.recommended.filter(i=>i.promotion==="PREMIUM")}/>}
-      <Section title="Tövsiyə olunan elanlar" items={data.recommended.filter(i=>i.promotion!=="PREMIUM")} />
-      <Section title="Son elanlar" items={data.latest} />
-      <Section title="Populyar elanlar" items={data.popular} />
+      {data.recommended.some(i=>i.promotion==="PREMIUM") && <Section title={t("Premium elanlar")} items={data.recommended.filter(i=>i.promotion==="PREMIUM")}/>}
+      <Section title={t("Tövsiyə olunan elanlar")} items={data.recommended.filter(i=>i.promotion!=="PREMIUM")} />
+      <Section title={t("Son elanlar")} items={data.latest} />
+      <Section title={t("Populyar elanlar")} items={data.popular} />
       {seen.length>0 && recent.data?.items.length ? <div>
-        <button type="button" className="float-right py-1 text-sm text-brand-700" onClick={()=>{localStorage.removeItem("alver_seen");setSeen([])}}>Tarixçəni sil</button>
-        <Section title="Son baxdıqların" items={recent.data.items}/>
+        <button type="button" className="float-right py-1 text-sm text-brand-700" onClick={()=>{localStorage.removeItem("alver_seen");setSeen([])}}>{t("Tarixçəni sil")}</button>
+        <Section title={t("Son baxdıqların")} items={recent.data.items}/>
       </div>:null}
 
       <section>
-        <h2 className="mb-4 text-xl font-bold">Şəhərlərə görə elanlar</h2>
+        <h2 className="mb-4 text-xl font-bold">{t("Şəhərlərə görə elanlar")}</h2>
         <div className="mb-4 flex gap-2 overflow-x-auto">
           <button type="button" onClick={() => chooseCity("")} className={`rounded-full px-3 py-1.5 text-sm ${city === "" ? "bg-brand-700 text-white" : "bg-white"}`}>
-            Hamısı
+            {t("Hamısı")}
           </button>
           {data.cities.map((item) => (
             <button

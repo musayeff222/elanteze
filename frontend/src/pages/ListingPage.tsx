@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Flag, Heart, MapPin, Phone, Share2 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -157,9 +158,9 @@ export function ListingPage() {
           </div>
           <p className="whitespace-pre-wrap text-sm leading-6">{listing.description}</p>
           <div className="grid gap-2 text-sm sm:grid-cols-2">
-            <Info label="Vəziyyət" value={conditionLabel[listing.condition]} />
-            <Info label="Kateqoriya" value={[listing.category?.name, listing.subcategory?.name].filter(Boolean).join(" / ")} />
-            {listing.brand ? <Info label="Brend" value={listing.brand} /> : null}
+            <Info label={t("Vəziyyət")} value={conditionLabel[listing.condition]} />
+            <Info label={t("Kateqoriya")} value={[listing.category?.name, listing.subcategory?.name].filter(Boolean).join(" / ")} />
+            {listing.brand ? <Info label={t("Brend")} value={listing.brand} /> : null}
           </div>
         </div>
         {user && listing.user && user.id !== listing.user.id ? (
@@ -174,22 +175,22 @@ export function ListingPage() {
           </div>
         ) : null}
         <section>
-          <h2 className="mb-3 text-xl font-bold">Oxşar elanlar</h2>
+          <h2 className="mb-3 text-xl font-bold">{t("Oxşar elanlar")}</h2>
           <ListingGrid items={similar.data?.items || []} />
         </section>
       </div>
       <aside className="space-y-3 lg:sticky lg:top-28 lg:self-start">
         <div className="card space-y-3 p-4">
-          <Button className="w-full" type="button" onClick={message}>Mesaj yaz</Button>
+          <Button className="w-full" type="button" onClick={message}>{t("Mesaj yaz")}</Button>
           <Button className="w-full" variant="ghost" type="button" onClick={revealPhone}>
-            <Phone size={16} /> {phone || "Telefonu göstər"}
+            <Phone size={16} /> {phone || t("Telefonu göstər")}
           </Button>
           {phone ? <a className="block text-center text-sm font-semibold" href={`tel:${phone}`}>{phone}</a> : <p className="text-center text-sm text-mist">{listing.phoneMasked}</p>}
-          <Button className="w-full" variant="soft" type="button" onClick={() => (user ? setOfferOpen(true) : navigate("/giris"))}>Təklif et</Button>
+          <Button className="w-full" variant="soft" type="button" onClick={() => (user ? setOfferOpen(true) : navigate("/giris"))}>{t("Təklif et")}</Button>
           <div className="grid grid-cols-3 gap-2">
-            <Button variant="ghost" type="button" onClick={favorite}><Heart size={16} className={listing.isFavorite ? "fill-red-500 text-red-500" : ""} /> Favori</Button>
-            <Button variant="ghost" type="button" onClick={share}><Share2 size={16} /> Paylaş</Button>
-            <Button variant="ghost" type="button" onClick={() => (user ? setReportOpen(true) : navigate("/giris"))}><Flag size={16} /> Şikayət</Button>
+            <Button variant="ghost" type="button" onClick={favorite}><Heart size={16} className={listing.isFavorite ? "fill-red-500 text-red-500" : ""} /> {t("Favori")}</Button>
+            <Button variant="ghost" type="button" onClick={share}><Share2 size={16} /> {t("Paylaş")}</Button>
+            <Button variant="ghost" type="button" onClick={() => (user ? setReportOpen(true) : navigate("/giris"))}><Flag size={16} /> {t("Şikayət")}</Button>
           </div>
         </div>
         {listing.user ? (
@@ -201,7 +202,7 @@ export function ListingPage() {
               <div>
                 <div className="font-bold">{listing.user.storeName||fullName(listing.user)}</div>
                 {listing.user.trustedSeller && <span className="text-xs font-bold text-brand-700">✓ Etibarlı satıcı</span>}
-                <div className="text-sm font-semibold text-brand-700">Digər elanlara bax →</div>
+                <div className="text-sm font-semibold text-brand-700">{t("Digər elanlara bax →")}</div>
                 <div className="text-sm text-mist">{listing.user.isOnline ? "Onlayn" : "Satıcı"} · {listing.user.rating || 0} / 5</div>
                 <div className="text-xs text-mist">{listing.user.activeListings || 0} aktiv elan · {listing.user.reviewCount || 0} rəy</div>
               </div>
@@ -225,7 +226,7 @@ export function ListingPage() {
         </Modal>
       ) : null}
       {offerOpen ? (
-        <Modal title="Təklif et" onClose={() => setOfferOpen(false)}>
+        <Modal title={t("Təklif et")} onClose={() => setOfferOpen(false)}>
           <div className="space-y-3">
             <Field label="Məbləğ (AZN)"><input className={inputClass} type="number" min={1} value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
             <Field label="Mesaj"><textarea className={inputClass} rows={3} value={offerText} onChange={(event) => setOfferText(event.target.value)} /></Field>
@@ -280,8 +281,8 @@ export function SellerPage() {
         </div>
       </div>
       <div className="flex gap-2">
-        <Button variant={tab === "ACTIVE" ? "primary" : "ghost"} type="button" onClick={() => setTab("ACTIVE")}>Aktiv elanlar</Button>
-        <Button variant={tab === "SOLD" ? "primary" : "ghost"} type="button" onClick={() => setTab("SOLD")}>Satılmış elanlar</Button>
+        <Button variant={tab === "ACTIVE" ? "primary" : "ghost"} type="button" onClick={() => setTab("ACTIVE")}>{t("Aktiv elanlar")}</Button>
+        <Button variant={tab === "SOLD" ? "primary" : "ghost"} type="button" onClick={() => setTab("SOLD")}>{t("Satılmış elanlar")}</Button>
       </div>
       <ListingGrid items={listings.data?.items || []} />
       {listings.data && <Pagination page={page} pages={listings.data.pages} onPage={setPage}/> }

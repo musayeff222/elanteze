@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -171,10 +172,10 @@ export function MessagesPage() {
 
   return (
     <div className="grid overflow-hidden rounded-3xl border border-black/5 bg-white shadow-card md:h-[calc(100vh-8.5rem)] md:grid-cols-[340px_1fr]">
-      <Seo title="Mesajlar" />
+      <Seo title={t("Mesajlar")} />
       <aside className={`${id ? "hidden md:flex" : "flex"} min-h-[70vh] flex-col border-r border-black/5 md:min-h-0`}>
         <div className="border-b border-black/5 px-4 py-4">
-          <h1 className="text-lg font-extrabold">Mesajlar</h1>
+          <h1 className="text-lg font-extrabold">{t("Mesajlar")}</h1>
           <input
             className={`${inputClass} mt-3`}
             value={query}
@@ -182,7 +183,7 @@ export function MessagesPage() {
             placeholder="Ad, elan və ya mesaj"
           />
           <div className="mt-3 flex gap-2">
-            <Filter active={!onlyUnread} onClick={() => setOnlyUnread(false)}>Hamısı</Filter>
+            <Filter active={!onlyUnread} onClick={() => setOnlyUnread(false)}>{t("Hamısı")}</Filter>
             <Filter active={onlyUnread} onClick={() => setOnlyUnread(true)}>Oxunmamış</Filter>
           </div>
         </div>
@@ -242,7 +243,7 @@ export function MessagesPage() {
                   {formatPrice(Number(thread.data.conversation.listing.price))} · {fullName(other)}{import.meta.env.VITE_HTTP_CHAT === "true" ? "" : other.isOnline ? " · onlayn" : " · oflayn"}
                 </p>
               </div>
-              <Link to={`/istifadeci/${other.id}`} className="hidden text-sm font-semibold text-brand-800 sm:inline">Profil</Link>
+              <Link to={`/istifadeci/${other.id}`} className="hidden text-sm font-semibold text-brand-800 sm:inline">{t("Profil")}</Link>
               <Link to="/mesajlar" className="text-sm font-semibold md:hidden">Siyahı</Link>
             </div>
             <div className="flex-1 space-y-2 overflow-auto bg-[#f7f8f8] p-4">

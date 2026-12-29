@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -17,8 +18,8 @@ export function FavoritesPage() {
   if (query.isLoading) return <FullSpinner />;
   return (
     <div>
-      <Seo title="Favorilər" />
-      <h1 className="mb-4 text-2xl font-extrabold">Favorilər</h1>
+      <Seo title={t("Favorilər")} />
+      <h1 className="mb-4 text-2xl font-extrabold">{t("Favorilər")}</h1>
       {query.data?.items.length ? <ListingGrid items={query.data.items} onChange={() => query.refetch()} /> : <Empty title="Favori elan yoxdur" />}
     </div>
   );
@@ -36,9 +37,9 @@ export function NotificationsPage() {
 
   return (
     <div>
-      <Seo title="Bildirişlər" />
+      <Seo title={t("Bildirişlər")} />
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold">Bildirişlər</h1>
+        <h1 className="text-2xl font-extrabold">{t("Bildirişlər")}</h1>
         <Button variant="ghost" type="button" onClick={async () => { await api("/api/notifications/read-all", { method: "POST" }); query.refetch(); }}>Hamısını oxu</Button>
       </div>
       <div className="space-y-2">
@@ -109,8 +110,8 @@ export function AccountPage() {
 
   return (
     <div className="space-y-4">
-      <Seo title="Hesabım" />
-      <h1 className="text-2xl font-extrabold">Hesabım</h1>
+      <Seo title={t("Hesabım")} />
+      <h1 className="text-2xl font-extrabold">{t("Hesabım")}</h1>
       <div className="flex flex-wrap gap-2">
         {[
           ["elanlar", "Elanlarım"],
@@ -157,10 +158,10 @@ export function AccountPage() {
       {tab === "profil" ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <form onSubmit={saveProfile} className="card space-y-3 p-5">
-            <Field label="Ad"><input className={inputClass} value={firstName} onChange={(event) => setFirstName(event.target.value)} /></Field>
-            <Field label="Soyad"><input className={inputClass} value={lastName} onChange={(event) => setLastName(event.target.value)} /></Field>
+            <Field label={t("Ad")}><input className={inputClass} value={firstName} onChange={(event) => setFirstName(event.target.value)} /></Field>
+            <Field label={t("Soyad")}><input className={inputClass} value={lastName} onChange={(event) => setLastName(event.target.value)} /></Field>
             <Field label="Bio"><textarea className={inputClass} rows={4} value={bio || ""} onChange={(event) => setBio(event.target.value)} /></Field>
-            <Field label="Şəhər">
+            <Field label={t("Şəhər")}>
               <select className={inputClass} value={cityId || ""} onChange={(event) => setCityId(event.target.value)}>
                 <option value="">Seçin</option>
                 {cities.data?.items.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}
@@ -207,9 +208,9 @@ export function AccountPage() {
             ) : null}
           </form>
           <form onSubmit={savePassword} className="card space-y-3 p-5">
-            <h2 className="font-bold">Şifrə</h2>
+            <h2 className="font-bold">{t("Şifrə")}</h2>
             <Field label="Cari şifrə"><input className={inputClass} type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></Field>
-            <Field label="Yeni şifrə"><input className={inputClass} type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></Field>
+            <Field label={t("Yeni şifrə")}><input className={inputClass} type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></Field>
             <Button type="submit">Şifrəni dəyiş</Button>
           </form>
         </div>

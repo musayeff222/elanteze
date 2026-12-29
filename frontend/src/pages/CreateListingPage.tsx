@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { Star, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
@@ -206,8 +207,8 @@ export function CreateListingPage() {
 
       {step === 1 ? (
         <section className="card grid gap-4 p-5">
-          <Field label="Başlıq"><input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} required minLength={5} /></Field>
-          <Field label="Kateqoriya">
+          <Field label={t("Başlıq")}><input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} required minLength={5} /></Field>
+          <Field label={t("Kateqoriya")}>
             <select className={inputClass} value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId(""); }} required>
               <option value="">Seçin</option>
               {categories.data?.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -220,19 +221,19 @@ export function CreateListingPage() {
             </select>
           </Field>
           <Field label="Qiymət (AZN)"><input className={inputClass} type="number" min={0} value={price} onChange={(event) => setPrice(event.target.value)} required /></Field>
-          <Field label="Vəziyyət">
+          <Field label={t("Vəziyyət")}>
             <select className={inputClass} value={condition} onChange={(event) => setCondition(event.target.value as Condition)}>
               {Object.entries(conditionLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </Field>
-          <Field label="Brend"><input className={inputClass} value={brand} onChange={(event) => setBrand(event.target.value)} /></Field>
-          <Field label="Açıqlama"><textarea className={inputClass} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} required minLength={20} /></Field>
+          <Field label={t("Brend")}><input className={inputClass} value={brand} onChange={(event) => setBrand(event.target.value)} /></Field>
+          <Field label={t("Açıqlama")}><textarea className={inputClass} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} required minLength={20} /></Field>
         </section>
       ) : null}
 
       {step === 2 ? (
         <section className="card grid gap-4 p-5">
-          <Field label="Şəhər">
+          <Field label={t("Şəhər")}>
             <select className={inputClass} value={cityId} onChange={(event) => { setCityId(event.target.value); setDistrictId(""); }} required>
               <option value="">Seçin</option>
               {cities.data?.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -244,7 +245,7 @@ export function CreateListingPage() {
               {city?.districts?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </Field>
-          <Field label="Telefon"><input className={inputClass} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+99450XXXXXXX" required /></Field>
+          <Field label={t("Telefon")}><input className={inputClass} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+99450XXXXXXX" required /></Field>
         </section>
       ) : null}
 

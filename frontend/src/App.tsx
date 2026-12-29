@@ -1,32 +1,30 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { ReactNode } from "react";
-import { AdminLoginPage } from "./admin/AdminLogin";
-import {
-  AdminAuditPage,
-  AdminBannersPage,
-  AdminCategoriesPage,
-  AdminCitiesPage,
-  AdminConversationsPage,
-  AdminDashboard,
-  AdminLayout,
-  AdminListingsPage,
-  AdminOffersPage,
-  AdminReportsPage,
-  AdminReviewsPage,
-  AdminSettingsPage,
-  AdminUserDetailPage,
-  AdminUsersPage,
-} from "./admin/AdminPages";
+import { ReactNode, Suspense, lazy } from "react";
+const AdminLoginPage = lazy(() => import("./admin/AdminLogin").then(module => ({default:module.AdminLoginPage})));
+const AdminAuditPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminAuditPage})));
+const AdminBannersPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminBannersPage})));
+const AdminCategoriesPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminCategoriesPage})));
+const AdminCitiesPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminCitiesPage})));
+const AdminConversationsPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminConversationsPage})));
+const AdminDashboard = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminDashboard})));
+const AdminLayout = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminLayout})));
+const AdminListingsPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminListingsPage})));
+const AdminOffersPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminOffersPage})));
+const AdminReportsPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminReportsPage})));
+const AdminReviewsPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminReviewsPage})));
+const AdminSettingsPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminSettingsPage})));
+const AdminUserDetailPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminUserDetailPage})));
+const AdminUsersPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminUsersPage})));
 import { Layout } from "./components/Layout";
 import { Seo } from "./components/Seo";
 import { FullSpinner } from "./components/ui";
 import { useAuth } from "./context/AuthContext";
 import { AccountPage, FavoritesPage, NotificationsPage } from "./pages/AccountPages";
 import { ForgotPage, LoginPage, RegisterPage, ResetPage, VerifyEmailPage } from "./pages/AuthPages";
-import { CreateListingPage } from "./pages/CreateListingPage";
+const CreateListingPage = lazy(() => import("./pages/CreateListingPage").then(module => ({default:module.CreateListingPage})));
 import { HomePage } from "./pages/HomePage";
 import { ListingPage, SellerPage } from "./pages/ListingPage";
-import { MessagesPage } from "./pages/MessagesPage";
+const MessagesPage = lazy(() => import("./pages/MessagesPage").then(module => ({default:module.MessagesPage})));
 import { SearchPage } from "./pages/SearchPage";
 import { AboutPage, ContactPage, PrivacyPage, RulesPage } from "./pages/StaticPages";
 
@@ -50,7 +48,7 @@ function AdminGuard({ children }: { children: ReactNode }) {
 
 export function App() {
   return (
-    <Routes>
+    <Suspense fallback={<FullSpinner />}><Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="axtaris" element={<SearchPage />} />
@@ -92,6 +90,7 @@ export function App() {
         <Route path="jurnal" element={<AdminAuditPage />} />
         <Route path="tenzimlemeler" element={<AdminSettingsPage />} />
       </Route>
-    </Routes>
+    </Routes></Suspense>
   );
 }
+

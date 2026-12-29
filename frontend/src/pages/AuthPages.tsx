@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
@@ -25,14 +26,14 @@ export function LoginPage() {
 
   return (
     <form onSubmit={onSubmit} className="card mx-auto max-w-md space-y-4 p-6">
-      <Seo title="Giriş" />
-      <h1 className="text-2xl font-extrabold">Giriş</h1>
-      <Field label="E-poçt"><input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
-      <Field label="Şifrə"><input className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></Field>
-      <Button className="w-full" type="submit">Daxil ol</Button>
+      <Seo title={t("Giriş")} />
+      <h1 className="text-2xl font-extrabold">{t("Giriş")}</h1>
+      <Field label={t("E-poçt")}><input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
+      <Field label={t("Şifrə")}><input className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></Field>
+      <Button className="w-full" type="submit">{t("Daxil ol")}</Button>
       <div className="flex justify-between text-sm">
-        <Link to="/qeydiyyat">Qeydiyyat</Link>
-        <Link to="/sifre-unutdum">Şifrəni unutmusunuz?</Link>
+        <Link to="/qeydiyyat">{t("Qeydiyyat")}</Link>
+        <Link to="/sifre-unutdum">{t("Şifrəni unutmusunuz?")}</Link>
       </div>
     </form>
   );
@@ -63,13 +64,13 @@ export function RegisterPage() {
 
   return (
     <form onSubmit={onSubmit} className="card mx-auto max-w-md space-y-4 p-6">
-      <Seo title="Qeydiyyat" />
-      <h1 className="text-2xl font-extrabold">Qeydiyyat</h1>
-      <Field label="Ad"><input className={inputClass} value={form.firstName} onChange={(event) => set("firstName", event.target.value)} required /></Field>
-      <Field label="Soyad"><input className={inputClass} value={form.lastName} onChange={(event) => set("lastName", event.target.value)} required /></Field>
-      <Field label="Telefon"><input className={inputClass} value={form.phone} onChange={(event) => set("phone", event.target.value)} placeholder="+99450XXXXXXX" required /></Field>
-      <Field label="E-poçt"><input className={inputClass} type="email" value={form.email} onChange={(event) => set("email", event.target.value)} required /></Field>
-      <Field label="Şifrə"><input className={inputClass} type="password" value={form.password} onChange={(event) => set("password", event.target.value)} required /></Field>
+      <Seo title={t("Qeydiyyat")} />
+      <h1 className="text-2xl font-extrabold">{t("Qeydiyyat")}</h1>
+      <Field label={t("Ad")}><input className={inputClass} value={form.firstName} onChange={(event) => set("firstName", event.target.value)} required /></Field>
+      <Field label={t("Soyad")}><input className={inputClass} value={form.lastName} onChange={(event) => set("lastName", event.target.value)} required /></Field>
+      <Field label={t("Telefon")}><input className={inputClass} value={form.phone} onChange={(event) => set("phone", event.target.value)} placeholder="+99450XXXXXXX" required /></Field>
+      <Field label={t("E-poçt")}><input className={inputClass} type="email" value={form.email} onChange={(event) => set("email", event.target.value)} required /></Field>
+      <Field label={t("Şifrə")}><input className={inputClass} type="password" value={form.password} onChange={(event) => set("password", event.target.value)} required /></Field>
       <Button className="w-full" type="submit">Hesab yarat</Button>
       <Link to="/giris" className="block text-sm">Artıq hesabınız var? Giriş</Link>
       {dev.token ? (
@@ -101,10 +102,10 @@ export function ForgotPage() {
 
   return (
     <form onSubmit={onSubmit} className="card mx-auto max-w-md space-y-4 p-6">
-      <Seo title="Şifrəni unutdum" />
-      <h1 className="text-2xl font-extrabold">Şifrəni unutdum</h1>
-      <Field label="E-poçt"><input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
-      <Button type="submit">Bərpa linki göndər</Button>
+      <Seo title={t("Şifrəni unutdum")} />
+      <h1 className="text-2xl font-extrabold">{t("Şifrəni unutdum")}</h1>
+      <Field label={t("E-poçt")}><input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
+      <Button type="submit">{t("Bərpa linki göndər")}</Button>
       {link ? <a className="block break-all text-sm font-semibold" href={link}>{link}</a> : null}
     </form>
   );
@@ -132,9 +133,9 @@ export function ResetPage() {
 
   return (
     <form onSubmit={onSubmit} className="card mx-auto max-w-md space-y-4 p-6">
-      <Seo title="Yeni şifrə" />
-      <h1 className="text-2xl font-extrabold">Yeni şifrə</h1>
-      <Field label="Yeni şifrə"><input className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></Field>
+      <Seo title={t("Yeni şifrə")} />
+      <h1 className="text-2xl font-extrabold">{t("Yeni şifrə")}</h1>
+      <Field label={t("Yeni şifrə")}><input className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></Field>
       <Button type="submit">Şifrəni yenilə</Button>
     </form>
   );
@@ -166,7 +167,7 @@ export function VerifyEmailPage() {
       <Seo title="E-poçt təsdiqi" />
       <h1 className="text-2xl font-extrabold">E-poçt təsdiqi</h1>
       <p className="mt-3">{text}</p>
-      <Link to="/" className="mt-4 inline-block font-semibold">Ana səhifə</Link>
+      <Link to="/" className="mt-4 inline-block font-semibold">{t("Ana səhifə")}</Link>
     </div>
   );
 }
