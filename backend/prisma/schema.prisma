@@ -66,6 +66,8 @@ enum OfferStatus {
 }
 
 model User {
+  storeName String?
+  trustedSeller Boolean @default(false)
   id               String    @id @default(uuid())
   firstName        String
   lastName         String
@@ -166,6 +168,10 @@ model Category {
 }
 
 model Listing {
+  promotion String?
+  promotionUntil DateTime?
+  requestedPromotion String?
+  bumpedAt DateTime @default(now())
   id              String        @id @default(uuid())
   publicNumber    Int           @unique @default(autoincrement())
   title           String

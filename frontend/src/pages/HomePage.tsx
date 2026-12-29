@@ -20,6 +20,10 @@ type HomeData = {
 type Banner = { id: string; title: string; imageUrl: string; link?: string | null };
 
 export function HomePage() {
+  const [seen,setSeen]=useState<string[]>(()=>{
+    try {const v=JSON.parse(localStorage.getItem("alver_seen")||"[]");return Array.isArray(v)?v.slice(0,8):[]} catch{return []}
+  });
+  const recent=useQuery({queryKey:["recent",seen],enabled:seen.length>0,queryFn:()=>api<{items:Listing[]}>("/api/listings/recent?ids="+encodeURIComponent(seen.join(",")))});
   const [city, setCity] = useState(localStorage.getItem("alver_city") || "");
   const query = useQuery({
     queryKey: ["home", city],
@@ -42,13 +46,22 @@ export function HomePage() {
   return (
     <div className="space-y-10">
       <Seo />
-      <section className="overflow-hidden rounded-[28px] bg-gradient-to-br from-brand-800 via-brand-700 to-[#14956a] px-6 py-10 text-white md:px-10">
+      <section className="relative isolate overflow-hidden rounded-[28px] bg-gradient-to-br from-brand-800 via-brand-700 to-[#14956a] px-6 py-10 text-white md:px-10">
+        <svg aria-hidden="true" className="absolute -right-8 top-0 -z-10 hidden h-full w-2/5 lg:block" viewBox="0 0 420 280">
+          <circle cx="235" cy="156" r="147" fill="#ffffff" opacity=".08"/>
+          <g transform="rotate(12 240 150)"><rect x="165" y="30" width="168" height="222" rx="22" fill="#ffce57"/>
+          <path d="M210 110h80l10 95h-100z" fill="#fff"/><path d="M228 123v-20a22 22 0 0 1 44 0v20" fill="none" stroke="#134b3b" strokeWidth="7" strokeLinecap="round"/></g>
+          <g transform="rotate(-12 128 169)"><rect x="76" y="101" width="104" height="150" rx="19" fill="#103e36"/>
+          <rect x="84" y="110" width="88" height="121" rx="12" fill="#c2f5de"/><circle cx="128" cy="241" r="4" fill="white"/>
+          <path d="m105 174 17 16 29-37" stroke="#167555" strokeWidth="8" fill="none" strokeLinecap="round"/></g>
+        </svg>
         <p className="text-sm text-white/80">Yaxınlıqdakı elanlar</p>
         <h1 className="mt-2 max-w-xl text-3xl font-extrabold leading-tight md:text-5xl">Al, sat, yazış. Hamısı bir yerdə.</h1>
         <p className="mt-3 max-w-lg text-white/85">Telefon, elektronika, avtomobil və ev əşyaları. Satıcı ilə birbaşa mesajlaş.</p>
         <Link to="/elan-yerlesdir" className="mt-6 inline-flex rounded-full bg-ambercta px-5 py-3 text-sm font-bold text-ink">
           Elan yerləşdir
         </Link>
+        <Link className="ml-3 inline-block py-3 text-sm font-semibold underline underline-offset-4" to="/axtaris">Bütün elanlar →</Link>
       </section>
 
       {banners.data?.items?.length ? (
@@ -70,7 +83,7 @@ export function HomePage() {
 
       <section>
         <h2 className="mb-4 text-xl font-bold">Kateqoriyalar</h2>
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 min-[375px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-6">
           {data.categories.map((category) => {
             const Icon = categoryIcon(category.icon);
             return (
@@ -86,9 +99,14 @@ export function HomePage() {
         </div>
       </section>
 
-      <Section title="Tövsiyə olunan elanlar" items={data.recommended} />
+      {data.recommended.some(i=>i.promotion==="PREMIUM") && <Section title="Premium elanlar" items={data.recommended.filter(i=>i.promotion==="PREMIUM")}/>}
+      <Section title="Tövsiyə olunan elanlar" items={data.recommended.filter(i=>i.promotion!=="PREMIUM")} />
       <Section title="Son elanlar" items={data.latest} />
       <Section title="Populyar elanlar" items={data.popular} />
+      {seen.length>0 && recent.data?.items.length ? <div>
+        <button type="button" className="float-right py-1 text-sm text-brand-700" onClick={()=>{localStorage.removeItem("alver_seen");setSeen([])}}>Tarixçəni sil</button>
+        <Section title="Son baxdıqların" items={recent.data.items}/>
+      </div>:null}
 
       <section>
         <h2 className="mb-4 text-xl font-bold">Şəhərlərə görə elanlar</h2>
@@ -123,3 +141,4 @@ function Section({ title, items }: { title: string; items: Listing[] }) {
     </section>
   );
 }
+

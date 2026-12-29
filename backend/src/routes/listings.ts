@@ -1,3 +1,4 @@
+import { serializeListing } from "../services/serialize";
 import { publicListing } from "../services/visibility";
 import { ItemCondition } from "@prisma/client";
 import { Router } from "express";
@@ -8,7 +9,7 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { optionalAuth, requireAuth, requireVerified } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 import { createListingSchema, idParamSchema, listingQuerySchema, updateListingSchema } from "../schemas";
-import { createListing, getListingBySlugOrId, queryListings, similarListings, updateListing } from "../services/listings";
+import { favoriteInclude, createListing, getListingBySlugOrId, queryListings, similarListings, updateListing } from "../services/listings";
 
 export const listingRouter = Router();
 
@@ -40,6 +41,20 @@ listingRouter.get(
   }),
 );
 
+listingRouter.post("/:id/promotion", requireAuth, asyncHandler(async(req,res)=>{
+  const plan=String(req.body.plan || "");
+  if(process.env.STAGING_MODE!=="true" || !["VIP","PREMIUM","BUMP"].includes(plan)) throw new HttpError(400,"Test paketi seçin");
+  const result=await prisma.listing.updateMany({where:{id:req.params.id,userId:req.user!.id,...publicListing(),requestedPromotion:null},data:{requestedPromotion:plan}});
+  if(!result.count) throw new HttpError(409,"Elan aktiv deyil və ya müraciət artıq var");
+  res.json({message:"Ödənişsiz test müraciəti adminə göndərildi"});
+}));
+
+listingRouter.get("/recent",optionalAuth,asyncHandler(async(req,res)=>{
+  const ids=String(req.query.ids||"").split(",").filter(i=>/^[0-9a-f-]{36}$/i.test(i)).slice(0,8);
+  const rows=await prisma.listing.findMany({where:{...publicListing(),id:{in:ids}},include:favoriteInclude(req.user?.id)});
+  res.json({items:rows.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)).map(row=>serializeListing(row))});
+}));
+
 listingRouter.get(
   "/mine",
   requireAuth,
@@ -51,6 +66,7 @@ listingRouter.get(
         status: status ? (status as never) : { not: "DELETED" },
       },
       include: {
+        _count:{select:{favorites:true,conversations:true,offers:true}},
         images: { orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }], take: 1 },
         city: { select: { id: true, name: true, slug: true } },
         category: { select: { id: true, name: true, slug: true, icon: true } },

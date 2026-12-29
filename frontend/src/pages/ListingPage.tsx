@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Flag, Heart, MapPin, Phone, Share2 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { ListingGrid } from "../components/ListingCard";
 import { Seo } from "../components/Seo";
-import { Button, Field, FullSpinner, Modal, inputClass } from "../components/ui";
+import { Button, Field, FullSpinner, Pagination, Modal, inputClass } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { formatDate, formatPrice, fullName } from "../format";
@@ -38,6 +38,15 @@ export function ListingPage() {
     queryFn: () => api<{ items: Listing[] }>(`/api/listings/${slug}/similar`),
   });
 
+  useEffect(()=>{setPhone("");setPhoto(0);setReportOpen(false);setOfferOpen(false)},[slug,user?.id]);
+  useEffect(()=>{
+    const item=query.data?.listing;
+    if (!item || item.status!=="ACTIVE") return;
+    try {
+      const seen:string[]=JSON.parse(localStorage.getItem("alver_seen")||"[]");
+      localStorage.setItem("alver_seen",JSON.stringify([item.id,...seen.filter(i=>i!==item.id)].slice(0,8)));
+    } catch {}
+  },[query.data?.listing.id]);
   if (query.isLoading) return <FullSpinner />;
   if (query.isError || !query.data) return <p>Elan tapılmadı.</p>;
   const listing = query.data.listing;
@@ -76,7 +85,7 @@ export function ListingPage() {
   }
 
   async function share() {
-    const url = window.location.href;
+    const url = window.location.origin+window.location.pathname;
     if (navigator.share) await navigator.share({ title: listing.title, url }).catch(() => undefined);
     else {
       await navigator.clipboard.writeText(url);
@@ -190,7 +199,9 @@ export function ListingPage() {
                 {listing.user.avatarUrl ? <img src={listing.user.avatarUrl} alt="" className="h-full w-full object-cover" /> : listing.user.firstName.slice(0, 1)}
               </span>
               <div>
-                <div className="font-bold">{fullName(listing.user)}</div>
+                <div className="font-bold">{listing.user.storeName||fullName(listing.user)}</div>
+                {listing.user.trustedSeller && <span className="text-xs font-bold text-brand-700">✓ Etibarlı satıcı</span>}
+                <div className="text-sm font-semibold text-brand-700">Digər elanlara bax →</div>
                 <div className="text-sm text-mist">{listing.user.isOnline ? "Onlayn" : "Satıcı"} · {listing.user.rating || 0} / 5</div>
                 <div className="text-xs text-mist">{listing.user.activeListings || 0} aktiv elan · {listing.user.reviewCount || 0} rəy</div>
               </div>
@@ -238,10 +249,12 @@ function Info({ label, value }: { label: string; value: string }) {
 export function SellerPage() {
   const { id = "" } = useParams();
   const [tab, setTab] = useState<"ACTIVE" | "SOLD">("ACTIVE");
+  const [page,setPage]=useState(1);
+  useEffect(()=>setPage(1),[tab,id]);
   const profile = useQuery({ queryKey: ["seller", id], queryFn: () => api<{ user: Listing["user"] }>(`/api/users/${id}`) });
   const listings = useQuery({
-    queryKey: ["seller-listings", id, tab],
-    queryFn: () => api<{ items: Listing[] }>(`/api/users/${id}/listings?status=${tab}`),
+    queryKey: ["seller-listings", id, tab,page],
+    queryFn: () => api<{ items: Listing[]; pages:number }>(`/api/users/${id}/listings?status=${tab}&page=${page}`),
   });
   const reviews = useQuery({
     queryKey: ["reviews", id],
@@ -258,7 +271,9 @@ export function SellerPage() {
           {seller.avatarUrl ? <img src={seller.avatarUrl} alt="" className="h-full w-full object-cover" /> : seller.firstName.slice(0, 1)}
         </span>
         <div>
-          <h1 className="text-2xl font-extrabold">{fullName(seller)}</h1>
+          <h1 className="text-2xl font-extrabold">{seller.storeName||fullName(seller)}</h1>
+          {seller.storeName && <p>Mağaza · {fullName(seller)}</p>}
+          {seller.trustedSeller && <span className="font-bold text-brand-700">✓ Etibarlı satıcı</span>}
           <p className="text-sm text-mist">{seller.bio}</p>
           <p className="mt-1 text-sm">{seller.city?.name} · üzv: {formatDate(seller.createdAt)} · reytinq {seller.rating || 0} ({seller.reviewCount || 0})</p>
           <p className="text-sm text-mist">{seller.activeListings || 0} aktiv elan · {seller.soldListings || 0} satılıb · {seller.isOnline ? "onlayn" : "oflayn"}</p>
@@ -269,6 +284,7 @@ export function SellerPage() {
         <Button variant={tab === "SOLD" ? "primary" : "ghost"} type="button" onClick={() => setTab("SOLD")}>Satılmış elanlar</Button>
       </div>
       <ListingGrid items={listings.data?.items || []} />
+      {listings.data && <Pagination page={page} pages={listings.data.pages} onPage={setPage}/> }
       <section className="space-y-3">
         <h2 className="text-xl font-bold">Rəylər</h2>
         {(reviews.data?.items || []).length === 0 ? <p className="text-sm text-mist">Hələ rəy yoxdur.</p> : null}
@@ -282,3 +298,4 @@ export function SellerPage() {
     </div>
   );
 }
+

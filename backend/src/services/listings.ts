@@ -216,7 +216,7 @@ export async function queryListings(params: {
     ...publicListing(params.status === "SOLD" ? "SOLD" : "ACTIVE"),
   };
   if (params.sellerId) where.userId = params.sellerId;
-  if (params.featured) where.isFeatured = true;
+  if (params.featured) where.AND = [{OR:[{isFeatured:true},{promotion:{in:["VIP","PREMIUM"]},promotionUntil:{gt:new Date()}}]}];
   if (params.condition) where.condition = params.condition;
   if (params.brand) where.brand = { contains: params.brand, mode: "insensitive" };
   if (params.minPrice !== undefined || params.maxPrice !== undefined) {
@@ -251,7 +251,11 @@ export async function queryListings(params: {
     prisma.listing.findMany({
       where,
       include: favoriteInclude(params.userId),
-      orderBy: parseSort(params.sort),
+      orderBy: params.featured
+        ? [{promotionUntil:{sort:"desc",nulls:"last"}},{createdAt:"desc"},{id:"desc"}]
+        : (!params.sort || ["newest","en-yeni"].includes(params.sort))
+          ? [{bumpedAt:"desc"},{createdAt:"desc"},{id:"desc"}]
+          : [parseSort(params.sort),{id:"desc"}],
       skip: (page - 1) * limit,
       take: limit,
     }),
@@ -340,6 +344,7 @@ export async function updateListing(
   if (input.phone) data.phone = input.phone;
   if (resubmit) {
     data.status = "PENDING";
+    data.requestedPromotion=null;
     data.rejectionReason = null;
     if (existing.status !== "ACTIVE") data.expiresAt = new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000);
     data.expiryNotified = false;
@@ -384,7 +389,7 @@ export async function updateListing(
     await tx.listing.update({ where: { id: listingId }, data });
   });
 
-  if (priceChanged && input.price !== undefined) {
+  if (!resubmit && priceChanged && input.price !== undefined) {
     const favorites = await prisma.favorite.findMany({ where: { listingId } });
     await Promise.all(
       favorites

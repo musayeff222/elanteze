@@ -129,6 +129,16 @@ export function AccountPage() {
                 <img src={listing.images?.[0]?.thumbnailUrl} alt="" className="h-20 w-24 rounded-xl object-cover" />
                 <div className="min-w-0 flex-1">
                   <Link to={`/elan/${listing.slug}`} className="font-semibold">{listing.title}</Link>
+                  {listing._count && <p className="text-xs text-mist">{listing._count.favorites} favori · {listing._count.conversations} yazışma · {listing._count.offers} təklif</p>}
+                  {listing.promotionUntil && Date.parse(listing.promotionUntil)>Date.now() && <p>{listing.promotion} · {formatDate(listing.promotionUntil)}</p>}
+                  {settings.staging && listing.status==="ACTIVE" && (listing.requestedPromotion ? <p className="text-sm">Gözləyir · {listing.requestedPromotion}</p> :
+                    <details className="my-2 text-sm">
+                      <summary className="cursor-pointer font-bold text-brand-700">Elanı tanıt · pulsuz test</summary>
+                      <p>Admin təsdiqindən sonra aktivləşir. Ödəniş tutulmur.</p>
+                      {["VIP","PREMIUM","BUMP"].map(plan=><button className="mr-2 mt-2 rounded-lg bg-brand-50 p-2" type="button" key={plan} onClick={async()=>{
+                        try {const data=await api<{message:string}>("/api/listings/"+listing.id+"/promotion",{method:"POST",body:JSON.stringify({plan})});push(data.message);await listings.refetch()}catch(e){push((e as Error).message)}
+                      }}>{plan==="BUMP"?"Yuxarı çək":plan}</button>)}
+                    </details>)}
                   <p className="text-sm text-mist">{formatPrice(listing.price)} · {statusLabel[listing.status]} · {listing.viewCount} baxış</p>
                   {listing.rejectionReason ? <p className="text-sm text-red-600">Səbəb: {listing.rejectionReason}</p> : null}
                 </div>
@@ -137,7 +147,7 @@ export function AccountPage() {
                   {listing.status === "ACTIVE" ? (
                     <Button variant="ghost" type="button" onClick={async () => { await api(`/api/listings/${listing.id}/sold`, { method: "POST" }); listings.refetch(); }}>Satıldı</Button>
                   ) : null}
-                  <Button variant="danger" type="button" onClick={async () => { await api(`/api/listings/${listing.id}`, { method: "DELETE" }); listings.refetch(); }}>Sil</Button>
+                  <Button variant="danger" type="button" onClick={async () => { if(!confirm("Elan silinsin?"))return; await api(`/api/listings/${listing.id}`, { method: "DELETE" }); listings.refetch(); }}>Sil</Button>
                 </div>
               </article>
             ))}

@@ -148,7 +148,7 @@ export function CreateListingPage() {
       {uploads>0 && <p role="status">Fayllar yüklənir…</p>}
       <Seo title={listingId ? "Elanı redaktə et" : "Elan yerləşdir"} />
       <h1 className="text-3xl font-extrabold">{listingId ? "Elanı redaktə et" : "Elan yerləşdir"}</h1>
-      <div className="flex gap-2 text-sm">
+      <div className="flex flex-wrap gap-2 text-sm">
         {["Şəkillər", "Məlumat", "Ünvan", "Yoxlama"].map((label, index) => (
           <button key={label} type="button" onClick={() => setStep(index)} className={`rounded-full px-3 py-1.5 ${step === index ? "bg-brand-700 text-white" : "bg-white"}`}>
             {index + 1}. {label}
@@ -163,7 +163,7 @@ export function CreateListingPage() {
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
-              if (event.dataTransfer.files.length) void addFiles(event.dataTransfer.files);
+              if (event.dataTransfer.files.length) void track(addFiles(event.dataTransfer.files));
             }}
           >
             <p className="font-semibold">Şəkilləri buraya atın</p>

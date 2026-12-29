@@ -201,7 +201,7 @@ adminRouter.get(
         role: user.role,
         bio: user.bio,
         avatarUrl: user.avatarUrl,
-        isBlocked: user.isBlocked,
+        isBlocked: user.isBlocked, storeName:user.storeName, trustedSeller:user.trustedSeller,
         emailVerified: user.emailVerified,
         phoneVerified: user.phoneVerified,
         createdAt: user.createdAt,
@@ -221,7 +221,7 @@ adminRouter.patch(
     if (req.params.id === req.user!.id) throw new HttpError(400, "Öz hesabınızı bu formada dəyişə bilməzsiniz");
     const target = await prisma.user.findUnique({ where: { id: req.params.id } });
     if (!target || target.deletedAt) throw new HttpError(404, "İstifadəçi tapılmadı");
-    const body = req.body as { role?: Role; isBlocked?: boolean };
+    const body = req.body as { role?: Role; isBlocked?: boolean; storeName?:string|null; trustedSeller?:boolean };
     if (body.role && (body.role === "ADMIN" || body.role === "SUPER_ADMIN" || target.role === "SUPER_ADMIN" || target.role === "ADMIN")) {
       if (req.user!.role !== "SUPER_ADMIN") throw new HttpError(403, "Bu rolu yalnız baş admin dəyişə bilər");
     }
@@ -229,7 +229,7 @@ adminRouter.patch(
       where: { id: target.id },
       data: {
         role: body.role,
-        isBlocked: body.isBlocked,
+        isBlocked: body.isBlocked, storeName:body.storeName, trustedSeller:body.trustedSeller,
       },
     });
     await audit({ actorId: req.user!.id, action: "USER_UPDATE", entity: "User", entityId: user.id, meta: body });
@@ -282,6 +282,7 @@ adminRouter.get(
     const limit = 12;
     const where: Prisma.ListingWhereInput = {};
     if (featured) where.isFeatured = true;
+    if(req.query.requests==="1") where.requestedPromotion={not:null};
     if (category) where.category = { OR: [{ id: category }, { slug: category }] };
     if (city) where.city = { OR: [{ id: city }, { slug: city }] };
     if (q) {
@@ -437,6 +438,25 @@ async function listingOr404(id: string) {
   if (!listing) throw new HttpError(404, "Elan tapılmadı");
   return listing;
 }
+
+adminRouter.post("/listings/:id/promotion",requireRole("ADMIN","SUPER_ADMIN"),asyncHandler(async(req,res)=>{
+  const plan = String(req.body.plan || "");
+  if(!["VIP","PREMIUM","BUMP","CLEAR","DECLINE"].includes(plan)) throw new HttpError(400,"Paket seçin");
+  const listing=await listingOr404(req.params.id);
+  const days=Number(req.body.days || 7);
+  if(!Number.isInteger(days)||days<1||days>30) throw new HttpError(400,"Müddət 1–30 gün olmalıdır");
+  if(!["CLEAR","DECLINE"].includes(plan) && (listing.status!=="ACTIVE" || listing.expiresAt<=new Date())) throw new HttpError(400,"Yalnız aktiv elan üçün mümkündür");
+  const changes:Prisma.ListingUpdateInput={requestedPromotion:null};
+  if(plan==="BUMP") changes.bumpedAt=new Date();
+  else if(plan!=="DECLINE"){
+    changes.promotion=plan==="CLEAR"?null:plan;
+    changes.promotionUntil=plan==="CLEAR"?null:new Date(Math.min(listing.expiresAt.getTime(),Date.now()+days*86400000));
+    if(plan==="CLEAR") changes.bumpedAt=listing.createdAt;
+  }
+  await prisma.listing.update({where:{id:listing.id},data:changes});
+  await audit({actorId:req.user!.id,action:"LISTING_PROMOTION",entity:"Listing",entityId:listing.id,meta:{plan,days}});
+  res.json({message:"Elanın tanıtımı yeniləndi"});
+}));
 
 adminRouter.post(
   "/listings/:id/approve",

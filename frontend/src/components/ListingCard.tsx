@@ -40,16 +40,16 @@ export function ListingCard({ listing, onChange }: { listing: Listing; onChange?
   return (
     <Link to={`/elan/${listing.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5">
       <div className="relative aspect-[4/3] bg-brand-50">
-        {image ? <img src={image.thumbnailUrl || image.url} alt={listing.title} className="h-full w-full object-cover" /> : null}
+        {image ? <img loading="lazy" decoding="async" src={image.thumbnailUrl || image.url} alt={listing.title} className="h-full w-full object-cover" /> : null}
         <button
           type="button"
-          aria-label="Favori"
+          aria-label={favorite?"Favoridən çıxar":"Favoriyə əlavə et"} aria-pressed={favorite}
           onClick={toggleFavorite}
           className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/95 shadow"
         >
           <Heart size={18} className={favorite ? "fill-red-500 text-red-500" : "text-ink"} />
         </button>
-        {listing.isFeatured ? <span className="absolute left-3 top-3 rounded-full bg-ink px-2 py-1 text-[11px] font-semibold text-white">Seçilmiş</span> : null}
+        {listing.promotion ? <span className="absolute left-2 top-2 rounded-full bg-ambercta px-3 py-1 text-xs font-bold text-ink">{listing.promotion}</span> : listing.isFeatured ? <span className="absolute left-3 top-3 rounded-full bg-ink px-2 py-1 text-[11px] font-semibold text-white">Seçilmiş</span> : null}
       </div>
       <div className="space-y-1 p-3">
         <div className="text-lg font-extrabold text-brand-800">{formatPrice(listing.price)}</div>
@@ -72,3 +72,4 @@ export function ListingGrid({ items, onChange }: { items: Listing[]; onChange?: 
     </div>
   );
 }
+

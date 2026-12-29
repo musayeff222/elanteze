@@ -330,7 +330,7 @@ export function AdminUserDetailPage() {
   if (!isAdmin(me?.role)) return <AdminOnly><span /></AdminOnly>;
   if (query.isLoading || !query.data) return <p>Yüklənir...</p>;
   const person = query.data.user;
-  async function save(body: { role?: Role; isBlocked?: boolean }) {
+  async function save(body: { role?: Role; isBlocked?: boolean; storeName?:string|null; trustedSeller?:boolean }) {
     try {
       const data = await api<{ message: string }>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(body) });
       push(data.message);
@@ -344,6 +344,15 @@ export function AdminUserDetailPage() {
       <PageTitle title={`${person.firstName} ${person.lastName}`} text={person.email} />
       <section className="rounded-2xl border border-black/5 bg-white p-4 text-sm">
         <p>{person.phone}</p>
+        <form key={person.storeName || "personal"} className="my-3 flex flex-wrap items-center gap-2" onSubmit={e=>{
+          e.preventDefault();
+          const value=String(new FormData(e.currentTarget).get("store")||"").trim();
+          void save({storeName:value||null});
+        }}>
+          <input className="rounded-xl border p-2" name="store" placeholder="Mağaza adı (boş = şəxsi)" minLength={2} maxLength={64} defaultValue={person.storeName||""}/>
+          <button className="rounded-xl bg-paper p-2">Yadda saxla</button>
+          <button type="button" className="rounded-xl bg-brand-50 p-2" onClick={()=>save({trustedSeller:!person.trustedSeller})}>{person.trustedSeller?"Etibar nişanını sil":"Etibarlı satıcı nişanı ver"}</button>
+        </form>
         <p className="text-mist">{person.bio}</p>
         <p className="mt-2">E-poçt: {person.emailVerified ? "təsdiqli" : "təsdiqsiz"} · Telefon: {person.phoneVerified ? "təsdiqli" : "təsdiqsiz"}</p>
         <div className="mt-3 flex flex-wrap gap-2">

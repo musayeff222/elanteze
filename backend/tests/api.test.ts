@@ -183,6 +183,53 @@ describe("ALVER API", () => {
     expect(admin.conversation.messages.at(-1).body).toBe("row205");
   });
 
+  it("satıcı statistikası, tanıtım, mağaza və son baxışlar",async()=>{
+    const mine=await buyerAgent.get("/api/listings/mine");
+    expect(mine.body.items[0]._count.favorites).toBe(1);
+    const id=mine.body.items[0].userId;
+    expect((await adminAgent.patch("/api/admin/users/"+id).send({storeName:"Test mağazası",trustedSeller:true})).status).toBe(200);
+    const profile=await request(app).get("/api/users/"+id);
+    expect(profile.body.user.storeName).toBe("Test mağazası");
+    expect(profile.body.user.trustedSeller).toBe(true);
+    const route="/api/admin/listings/"+listingId+"/promotion";
+    expect((await adminAgent.post(route).send({plan:"PREMIUM",days:7})).status).toBe(200);
+    const recent=await request(app).get("/api/listings/recent").query({ids:listingId});
+    expect(recent.body.items[0].promotion).toBe("PREMIUM");
+    expect((await adminAgent.post(route).send({plan:"CLEAR"})).status).toBe(200);
+    expect((await request(app).get("/api/home")).status).toBe(200);
+  });
+
+  it("şəhər və qiymət süzgəcləri",async()=>{
+    const search=async(city:string,maxPrice:number)=>(await request(app).get("/api/listings").query({city,maxPrice})).body.total;
+    expect(await search(cityId,100)).toBe(1);
+    expect(await search(cityId,99)).toBe(0);
+    expect(await search("other",100)).toBe(0);
+  });
+
+  it("test hesabı yalnız moderasiyaya göndərir",async()=>{
+    const old=process.env.STAGING_MODE;
+    process.env.STAGING_MODE="true";
+    const id=(await prisma.user.findUniqueOrThrow({where:{email:userEmail}})).id;
+    await prisma.user.update({where:{id},data:{emailVerified:false}});
+    try{
+      const path="/api/listings/"+listingId+"/promotion";
+      expect((await buyerAgent.post(path).send({plan:"VIP"})).status).toBe(200);
+      expect((await buyerAgent.post(path).send({plan:"BUMP"})).status).toBe(409);
+      const image=await prisma.listingImage.findFirstOrThrow({where:{listingId}});
+      const pending=await buyerAgent.post("/api/listings").send({
+        title:"Admin təsdiqi testi",description:"Bu test elanının açıqlaması kifayət qədər uzundur.",
+        price:70,condition:"GOOD",phone:"+994501112233",categoryId,cityId,districtId,
+        images:[{url:image.url,thumbnailUrl:image.thumbnailUrl,isCover:true}]});
+      expect(pending.status).toBe(201);
+      expect(pending.body.listing.status).toBe("PENDING");
+      expect((await request(app).get("/api/listings/"+pending.body.listing.slug)).status).toBe(404);
+      process.env.STAGING_MODE="false";
+      expect((await buyerAgent.post("/api/listings").send({})).status).toBe(403);
+    }finally{
+      await prisma.user.update({where:{id},data:{emailVerified:true}});
+      if(old===undefined) delete process.env.STAGING_MODE; else process.env.STAGING_MODE=old;
+    }
+  });
   it("bloklanmış satıcının və vaxtı bitmiş elanlar görünmür",async()=>{
     const listing=await prisma.listing.findUniqueOrThrow({where:{id:listingId}});
     const visible=async()=> (await request(app).get("/api/listings").query({sellerId:listing.userId})).body.total;

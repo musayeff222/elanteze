@@ -177,6 +177,8 @@ export const userAdminSchema = z.object({
   body: z.object({
     role: z.enum(["USER", "MODERATOR", "ADMIN", "SUPER_ADMIN"]).optional(),
     isBlocked: z.boolean().optional(),
+    storeName: z.string().trim().min(2).max(64).nullable().optional(),
+    trustedSeller: z.boolean().optional(),
   }),
 });
 

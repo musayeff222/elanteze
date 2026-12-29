@@ -24,6 +24,8 @@ export type Category = {
 };
 
 export type User = {
+  storeName?:string|null;
+  trustedSeller?:boolean;
   id: string;
   firstName: string;
   lastName: string;
@@ -69,6 +71,10 @@ export type Listing = {
   phoneMasked?: string;
   viewCount: number;
   isFeatured?: boolean;
+  _count?:{favorites:number; conversations:number; offers:number};
+  promotion?:string|null;
+  requestedPromotion?:string|null;
+  promotionUntil?:string|null;
   rejectionReason?: string | null;
   createdAt: string;
   updatedAt?: string;

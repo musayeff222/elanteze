@@ -26,7 +26,7 @@ function Logo() {
       {settings.logoUrl ? (
         <img src={settings.logoUrl} alt={settings.siteName} className="h-9 w-9 rounded-xl object-cover" />
       ) : (
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-700 text-sm text-white">A</span>
+        <svg className="h-10 w-10" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#096649"/><path d="M9 30 19 9h3l9 21h-6l-5-13-5 13Z" fill="white"/><circle cx="20" cy="28" r="3" fill="#ffcc4b"/></svg>
       )}
       <span className="text-xl">{settings.siteName}</span>
     </Link>
@@ -83,17 +83,19 @@ export function Layout() {
       setSuggestions({ listings: [], categories: [] });
       return;
     }
+    const controller=new AbortController();
     const timer = window.setTimeout(() => {
       api<{ listings: { title: string; slug: string }[]; categories: { name: string; slug: string }[] }>(
         `/api/search/suggest?q=${encodeURIComponent(q.trim())}`,
       )
         .then((data) => {
+          if(controller.signal.aborted)return;
           setSuggestions(data);
           setOpenSuggest(true);
         })
         .catch(() => undefined);
     }, 300);
-    return () => window.clearTimeout(timer);
+    return () => {controller.abort();window.clearTimeout(timer)};
   }, [q]);
 
   function onSearch(event: FormEvent) {
@@ -320,3 +322,4 @@ function Tab({ to, icon, label, badge = 0 }: { to: string; icon: ReactNode; labe
     </NavLink>
   );
 }
+

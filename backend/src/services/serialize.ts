@@ -13,7 +13,7 @@ const listingWithCard = Prisma.validator<Prisma.ListingDefaultArgs>()({
     user: {
       select: {
         id: true,
-        isBlocked: true, deletedAt: true,
+        isBlocked: true, deletedAt: true, storeName:true, trustedSeller:true,
         firstName: true,
         lastName: true,
         avatarUrl: true,
@@ -49,6 +49,9 @@ export function serializeListing(
     phoneMasked: maskPhone(listing.phone),
     viewCount: listing.viewCount,
     isFeatured: listing.isFeatured,
+    requestedPromotion: options?.ownerView ? listing.requestedPromotion : undefined,
+    promotion: listing.promotionUntil && listing.promotionUntil>new Date() ? listing.promotion : null,
+    promotionUntil: listing.promotionUntil,
     rejectionReason: options?.ownerView ? listing.rejectionReason : undefined,
     expiresAt: listing.expiresAt,
     soldAt: listing.soldAt,
@@ -69,7 +72,7 @@ export function serializeListing(
     user: listing.user
       ? {
           id: listing.user.id,
-          firstName: listing.user.firstName,
+          firstName: listing.user.firstName, storeName:listing.user.storeName, trustedSeller:listing.user.trustedSeller,
           lastName: listing.user.lastName,
           avatarUrl: listing.user.avatarUrl,
           createdAt: listing.user.createdAt,
@@ -83,6 +86,7 @@ export function serializeListing(
 }
 
 export function publicUser(user: {
+  storeName?:string|null; trustedSeller?:boolean;
   id: string;
   firstName: string;
   lastName: string;
@@ -93,7 +97,7 @@ export function publicUser(user: {
 }) {
   return {
     id: user.id,
-    firstName: user.firstName,
+    firstName: user.firstName, storeName:user.storeName, trustedSeller:user.trustedSeller,
     lastName: user.lastName,
     avatarUrl: user.avatarUrl,
     bio: user.bio ?? null,

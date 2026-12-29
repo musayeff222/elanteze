@@ -34,6 +34,7 @@ export function Seo({
     upsertMeta("property", "og:url", url);
     upsertMeta("property", "og:type", "website");
     upsertMeta("property", "og:locale", "az_AZ");
+    if (!image) document.querySelector('meta[property="og:image"]')?.remove();
     if (image) {
       upsertMeta("property", "og:image", image.startsWith("http") ? image : `${window.location.origin}${image}`);
     }
@@ -47,3 +48,4 @@ export function Seo({
   }, [title, description, image, path, settings]);
   return null;
 }
+

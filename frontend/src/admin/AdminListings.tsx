@@ -50,6 +50,7 @@ export function AdminListingsPage() {
   const category = params.get("category") || "";
   const city = params.get("city") || "";
   const sort = params.get("sort") || "new";
+  const requests=params.get("requests")==="1";
   const featured = params.get("featured") === "1";
   const page = Math.max(1, Number(params.get("page") || 1));
   const [draft, setDraft] = useState(q);
@@ -75,6 +76,7 @@ export function AdminListingsPage() {
       category,
       city,
       sort: sort === "new" ? "" : sort,
+      requests: requests?"1":"",
       featured: featured ? "1" : "",
       page: String(page),
       ...next,
@@ -85,7 +87,7 @@ export function AdminListingsPage() {
   }
 
   const query = useQuery({
-    queryKey: ["admin-listings", status, q, category, city, sort, featured, page],
+    queryKey: ["admin-listings", status, q, category, city, sort, featured, requests, page],
     queryFn: () => {
       const search = new URLSearchParams();
       if (status) search.set("status", status);
@@ -93,6 +95,7 @@ export function AdminListingsPage() {
       if (category) search.set("category", category);
       if (city) search.set("city", city);
       if (sort !== "new") search.set("sort", sort);
+      if (requests) search.set("requests","1");
       if (featured) search.set("featured", "1");
       search.set("page", String(page));
       return api<ListResponse>(`/api/admin/listings?${search.toString()}`);
@@ -213,6 +216,7 @@ export function AdminListingsPage() {
         </select>
       </div>
       <label className="mb-4 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={requests} onChange={event=>apply({requests:event.target.checked?"1":"",page:"1"})}/> Tanıtım müraciətləri ·
         <input type="checkbox" checked={featured} onChange={(event) => apply({ featured: event.target.checked ? "1" : "", page: "1" })} />
         Yalnız irəli çəkilənlər
       </label>
@@ -339,10 +343,11 @@ function ListingDrawer({
 }: {
   data: DetailResponse;
   onClose: () => void;
-  onAct: (id: string, action: string) => void;
+  onAct: (id: string, action: string, body?:unknown) => void;
   onReject: () => void;
   onDelete: () => void;
 }) {
+  const [days,setDays]=useState(7);
   const listing = data.listing;
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/40">
@@ -404,6 +409,13 @@ function ListingDrawer({
           <Small onClick={() => onAct(listing.id, "hide")}>Gizlət</Small>
           <Small onClick={() => onAct(listing.id, "restore")}>Bərpa</Small>
           <Small onClick={() => onAct(listing.id, "feature")}>{listing.isFeatured ? "İrəlini sil" : "İrəli çək"}</Small>
+          <div className="w-full rounded-xl bg-paper p-3 text-sm">
+            <strong>Tanıtım · {listing.promotion || "Paket yoxdur"}</strong>
+            <p>Müraciət: {listing.requestedPromotion || "yoxdur"}</p>
+            <label>Müddət (gün) <input type="number" className="w-16 border p-1" min={1} max={30} value={days} onChange={e=>setDays(Number(e.target.value))}/></label>
+            <div className="mt-2 flex flex-wrap gap-2">{[["VIP","VIP"],["PREMIUM","Premium"],["BUMP","Yuxarı çək"],["CLEAR","Sil"],["DECLINE","İmtina"]].map(([plan,title])=>
+              <Small key={plan} onClick={()=>onAct(listing.id,"promotion",{plan,days})}>{title}</Small>)}</div>
+          </div>
           <Small onClick={() => onAct(listing.id, "sold")}>Satıldı</Small>
           <Link to={`/elan/${listing.slug}`} className="rounded-full bg-[#f4f6f8] px-3 py-1.5 text-xs font-semibold">Saytda</Link>
           <Link to={`/elan/${listing.slug}/redakte`} className="rounded-full bg-[#f4f6f8] px-3 py-1.5 text-xs font-semibold">Redaktə</Link>
@@ -474,3 +486,4 @@ function ConfirmDialog({ title, text, confirm, onClose, onConfirm }: { title: st
 function Small({ children, onClick }: { children: string; onClick: () => void }) {
   return <button type="button" className="rounded-full bg-[#f4f6f8] px-3 py-1.5 text-xs font-semibold" onClick={onClick}>{children}</button>;
 }
+
