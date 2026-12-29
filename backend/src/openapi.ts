@@ -57,7 +57,7 @@ export const openApiDocument = {
     "/notifications": { get: { tags: ["Notifications"], summary: "Bildirişlər", security: [{ cookieAuth: [] }], responses: { "200": { description: "Siyahı" } } } },
     "/notifications/{id}/read": { patch: { tags: ["Notifications"], summary: "Bildirişi oxunmuş et", security: [{ cookieAuth: [] }], responses: { "200": { description: "Yeniləndi" } } } },
     "/reports": { post: { tags: ["Reports"], summary: "Şikayət et", security: [{ cookieAuth: [] }], responses: { "201": { description: "Qəbul edildi" } } } },
-    "/reviews": { post: { tags: ["Reviews"], summary: "Rəy yaz", security: [{ cookieAuth: [] }], responses: { "201": { description: "Əlavə edildi" } } } },
+    "/reviews": { post: { tags: ["Reviews"], summary: "Satıcıya 1–5 bal ver və ya balı yenilə", security: [{ cookieAuth: [] }], responses: { "201": { description: "Əlavə edildi" } } } },
     "/offers": { post: { tags: ["Listings"], summary: "Qiymət təklifi", security: [{ cookieAuth: [] }], responses: { "201": { description: "Göndərildi" } } } },
     "/search/suggest": { get: { tags: ["Listings"], summary: "Axtarış təklifləri", responses: { "200": { description: "Təkliflər" } } } },
     "/home": { get: { tags: ["Listings"], summary: "Ana səhifə blokları", responses: { "200": { description: "Bloklar" } } } },

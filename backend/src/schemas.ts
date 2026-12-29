@@ -123,8 +123,7 @@ export const reviewSchema = z.object({
     listingId: z.string().uuid(),
     revieweeId: z.string().uuid(),
     rating: z.number().int().min(1, "Reytinq 1-5 arası olmalıdır").max(5),
-    comment: z.string().trim().max(1000).optional(),
-  }),
+  }).strict(),
 });
 
 export const messageSchema = z.object({

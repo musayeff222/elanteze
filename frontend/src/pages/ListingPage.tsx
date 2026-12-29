@@ -1,3 +1,4 @@
+import { StoreFollow } from "../components/StoreFollow";
 import { t } from "../i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Flag, Heart, MapPin, Phone, Share2 } from "lucide-react";
@@ -27,8 +28,8 @@ export function ListingPage() {
   const [details, setDetails] = useState("");
   const [amount, setAmount] = useState("");
   const [offerText, setOfferText] = useState("");
-  const [reviewText, setReviewText] = useState("");
-  const [rating, setRating] = useState(5);
+  const [savingRating,setSavingRating]=useState(false);
+  const [rating, setRating] = useState(0);
 
   const query = useQuery({
     queryKey: ["listing", slug],
@@ -39,7 +40,7 @@ export function ListingPage() {
     queryFn: () => api<{ items: Listing[] }>(`/api/listings/${slug}/similar`),
   });
 
-  useEffect(()=>{setPhone("");setPhoto(0);setReportOpen(false);setOfferOpen(false)},[slug,user?.id]);
+  useEffect(()=>{setRating(0);setPhone("");setPhoto(0);setReportOpen(false);setOfferOpen(false)},[slug,user?.id]);
   useEffect(()=>{
     const item=query.data?.listing;
     if (!item || item.status!=="ACTIVE") return;
@@ -115,18 +116,19 @@ export function ListingPage() {
   }
 
   async function sendReview() {
-    if (!listing.user) return;
+    if (!listing.user || !rating || savingRating) return;
+    setSavingRating(true);
     try {
       await api("/api/reviews", {
         method: "POST",
-        body: JSON.stringify({ listingId: listing.id, revieweeId: listing.user.id, rating, comment: reviewText }),
+        body: JSON.stringify({ listingId: listing.id, revieweeId: listing.user.id, rating }),
       });
-      push("Rəy əlavə edildi");
-      setReviewText("");
-      client.invalidateQueries({ queryKey: ["reviews", listing.user.id] });
+      push(t("Bal yadda saxlanıldı"));
+      client.invalidateQueries({queryKey:["listing",slug]});
+      client.invalidateQueries({queryKey:["seller",listing.user.id]});
     } catch (error) {
-      push(error instanceof Error ? error.message : "Rəy yazılmadı");
-    }
+      push(error instanceof Error ? error.message : t("Xəta"));
+    } finally { setSavingRating(false); }
   }
 
   return (
@@ -165,13 +167,15 @@ export function ListingPage() {
         </div>
         {user && listing.user && user.id !== listing.user.id ? (
           <div className="card space-y-3 p-5">
-            <h2 className="font-bold">Satıcıya rəy</h2>
-            <p className="text-sm text-mist">Rəy yazmaq üçün bu elan üzrə satıcı ilə yazışma olmalıdır.</p>
-            <select className={inputClass} value={rating} onChange={(event) => setRating(Number(event.target.value))}>
-              {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} ulduz</option>)}
-            </select>
-            <textarea className={inputClass} rows={3} value={reviewText} onChange={(event) => setReviewText(event.target.value)} placeholder="Rəyiniz" />
-            <Button type="button" onClick={sendReview}>Rəy yaz</Button>
+            <h2 className="font-bold">{t("Satıcını qiymətləndir")}</h2>
+            <p className="text-sm text-mist">{t("Bu elan üzrə satıcıya mesaj göndərdikdən sonra bal verə bilərsiniz.")}</p>
+            <div className="flex flex-wrap items-center">
+              {[1,2,3,4,5].map(value=><button key={value} type="button" aria-label={value+" / 5"}
+                aria-pressed={rating===value} disabled={savingRating}
+                className={"h-11 w-11 rounded-lg text-3xl "+(value<=rating?"text-amber-500":"text-gray-300")}
+                onClick={()=>setRating(value)}>★</button>)}
+            </div>
+            <Button type="button" disabled={!rating||savingRating} onClick={sendReview}>{t("Bal ver")}</Button>
           </div>
         ) : null}
         <section>
@@ -204,7 +208,7 @@ export function ListingPage() {
                 {listing.user.trustedSeller && <span className="text-xs font-bold text-brand-700">✓ Etibarlı satıcı</span>}
                 <div className="text-sm font-semibold text-brand-700">{t("Digər elanlara bax →")}</div>
                 <div className="text-sm text-mist">{listing.user.isOnline ? "Onlayn" : "Satıcı"} · {listing.user.rating || 0} / 5</div>
-                <div className="text-xs text-mist">{listing.user.activeListings || 0} aktiv elan · {listing.user.reviewCount || 0} rəy</div>
+                <div className="text-xs text-mist">{listing.user.activeListings || 0} aktiv elan · {listing.user.reviewCount || 0} {t("səs")}</div>
               </div>
             </div>
           </Link>
@@ -257,10 +261,6 @@ export function SellerPage() {
     queryKey: ["seller-listings", id, tab,page],
     queryFn: () => api<{ items: Listing[]; pages:number }>(`/api/users/${id}/listings?status=${tab}&page=${page}`),
   });
-  const reviews = useQuery({
-    queryKey: ["reviews", id],
-    queryFn: () => api<{ items: { id: string; rating: number; comment?: string | null; reviewer: { firstName: string; lastName: string } }[]; rating: number; count: number }>(`/api/reviews/user/${id}`),
-  });
   if (profile.isLoading) return <FullSpinner />;
   if (!profile.data?.user) return <p>İstifadəçi tapılmadı.</p>;
   const seller = profile.data.user;
@@ -273,7 +273,7 @@ export function SellerPage() {
         </span>
         <div>
           <h1 className="text-2xl font-extrabold">{seller.storeName||fullName(seller)}</h1>
-          {seller.storeName && <p>Mağaza · {fullName(seller)}</p>}
+          {seller.storeName && <><p>Mağaza · {fullName(seller)}</p><StoreFollow key={id} id={id}/></>}
           {seller.trustedSeller && <span className="font-bold text-brand-700">✓ Etibarlı satıcı</span>}
           <p className="text-sm text-mist">{seller.bio}</p>
           <p className="mt-1 text-sm">{seller.city?.name} · üzv: {formatDate(seller.createdAt)} · reytinq {seller.rating || 0} ({seller.reviewCount || 0})</p>
@@ -286,16 +286,7 @@ export function SellerPage() {
       </div>
       <ListingGrid items={listings.data?.items || []} />
       {listings.data && <Pagination page={page} pages={listings.data.pages} onPage={setPage}/> }
-      <section className="space-y-3">
-        <h2 className="text-xl font-bold">Rəylər</h2>
-        {(reviews.data?.items || []).length === 0 ? <p className="text-sm text-mist">Hələ rəy yoxdur.</p> : null}
-        {reviews.data?.items.map((review) => (
-          <article key={review.id} className="card p-4">
-            <div className="font-semibold">{review.reviewer.firstName} {review.reviewer.lastName} · {review.rating}/5</div>
-            <p className="text-sm">{review.comment}</p>
-          </article>
-        ))}
-      </section>
+
     </div>
   );
 }

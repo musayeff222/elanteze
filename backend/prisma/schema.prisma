@@ -66,6 +66,8 @@ enum OfferStatus {
 }
 
 model User {
+  following StoreFollow[] @relation("Following")
+  followers StoreFollow[] @relation("Followers")
   storeName String?
   trustedSeller Boolean @default(false)
   id               String    @id @default(uuid())
@@ -392,4 +394,15 @@ model StagingUpload {
   data Bytes
   contentType String
   createdAt DateTime @default(now())
+}
+
+model StoreFollow {
+  followerId String
+  storeId String
+  createdAt DateTime @default(now())
+  follower User @relation("Following", fields:[followerId], references:[id], onDelete:Cascade)
+  store User @relation("Followers", fields:[storeId], references:[id], onDelete:Cascade)
+
+  @@id([followerId, storeId])
+  @@index([storeId])
 }

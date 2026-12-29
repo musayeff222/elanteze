@@ -1,3 +1,4 @@
+import { FollowedStores } from "../components/StoreFollow";
 import { t } from "../i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useEffect, useState } from "react";
@@ -20,6 +21,7 @@ export function FavoritesPage() {
     <div>
       <Seo title={t("Favorilər")} />
       <h1 className="mb-4 text-2xl font-extrabold">{t("Favorilər")}</h1>
+      <FollowedStores />
       {query.data?.items.length ? <ListingGrid items={query.data.items} onChange={() => query.refetch()} /> : <Empty title="Favori elan yoxdur" />}
     </div>
   );

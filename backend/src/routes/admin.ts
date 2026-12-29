@@ -230,6 +230,7 @@ adminRouter.patch(
       data: {
         role: body.role,
         isBlocked: body.isBlocked, storeName:body.storeName, trustedSeller:body.trustedSeller,
+        followers: body.storeName === null ? { deleteMany: {} } : undefined,
       },
     });
     await audit({ actorId: req.user!.id, action: "USER_UPDATE", entity: "User", entityId: user.id, meta: body });
@@ -700,7 +701,7 @@ adminRouter.get(
   requireRole("ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (_req, res) => {
     const items = await prisma.review.findMany({
-      include: {
+      select: { id:true, rating:true,
         reviewer: { select: { firstName: true, lastName: true } },
         reviewee: { select: { firstName: true, lastName: true } },
         listing: { select: { title: true, slug: true } },
@@ -718,7 +719,7 @@ adminRouter.delete(
   asyncHandler(async (req, res) => {
     await prisma.review.delete({ where: { id: req.params.id } });
     await audit({ actorId: req.user!.id, action: "REVIEW_DELETE", entity: "Review", entityId: req.params.id });
-    res.json({ message: "Rəy silindi" });
+    res.json({ message: "Bal silindi" });
   }),
 );
 

@@ -154,9 +154,16 @@ describe("ALVER API", () => {
       listingId,
       revieweeId: created.body.listing.user.id,
       rating: 5,
-      comment: "Yaxşı satıcı",
+
     });
     expect(review.status).toBe(201);
+    const revieweeId = created.body.listing.user.id;
+    expect(review.body.review).not.toHaveProperty("comment");
+    expect((await second.post("/api/reviews").send({listingId,revieweeId,rating:4,comment:"text"})).status).toBeGreaterThanOrEqual(400);
+    expect((await second.post("/api/reviews").send({listingId,revieweeId,rating:4})).status).toBe(201);
+    expect((await second.get("/api/reviews/user/"+revieweeId)).body).toEqual({rating:4,count:1});
+    expect((await buyerAgent.post("/api/reviews").send({listingId,revieweeId,rating:5})).status).toBe(400);
+    expect((await adminAgent.post("/api/reviews").send({listingId,revieweeId,rating:5})).status).toBe(403);
 
     const forbidden = await second.get("/api/admin/stats");
     expect(forbidden.status).toBe(403);
@@ -164,6 +171,32 @@ describe("ALVER API", () => {
     const stats = await adminAgent.get("/api/admin/stats");
     expect(stats.status).toBe(200);
     expect(stats.body.usersTotal).toBeGreaterThan(0);
+  });
+
+  it("yalnız adminin mağaza etdiyi profilləri izləmək olur", async () => {
+    const {id}=await prisma.user.findUniqueOrThrow({where:{email:userEmail}});
+    const adminPath="/api/admin/users/"+id;
+    const path="/api/stores/"+id;
+    const follow=path+"/follow";
+    expect((await buyerAgent.patch(adminPath).send({storeName:"Test"})).status).toBe(403);
+    await adminAgent.patch(adminPath).send({trustedSeller:true});
+    expect((await adminAgent.put(follow)).status).toBe(404);
+    expect((await adminAgent.patch(adminPath).send({storeName:"Shop"})).status).toBe(200);
+    expect((await request(app).put(follow)).status).toBe(401);
+    expect((await buyerAgent.put(follow)).status).toBe(400);
+    for(let i=0;i<2;i++) expect((await adminAgent.put(follow)).status).toBe(200);
+    expect((await adminAgent.get(path)).body).toEqual({following:true,count:1});
+    expect((await request(app).get(path)).body).toEqual({following:false,count:1});
+    expect((await adminAgent.get("/api/stores")).body.items[0].id).toBe(id);
+    expect((await adminAgent.delete(follow)).status).toBe(200);
+    expect((await adminAgent.get(path)).body.count).toBe(0);
+    await adminAgent.put(follow);
+    await adminAgent.patch(adminPath).send({isBlocked:true});
+    expect((await adminAgent.put(follow)).status).toBe(404);
+    expect((await adminAgent.get("/api/stores")).body.items).toEqual([]);
+    await adminAgent.patch(adminPath).send({isBlocked:false,storeName:null});
+    expect((await adminAgent.put(follow)).status).toBe(404);
+    expect(await prisma.storeFollow.count({where:{storeId:id}})).toBe(0);
   });
 
   it("207 mesajda ən yeni 200 və əvvəlki 7 mesaj itmir", async () => {

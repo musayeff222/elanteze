@@ -41,7 +41,7 @@ const actionLabel: Record<string, string> = {
   CATEGORY_UPDATE: "Kateqoriya yeniləndi",
   CATEGORY_DELETE: "Kateqoriya silindi",
   REPORT_UPDATE: "Şikayət yeniləndi",
-  REVIEW_DELETE: "Rəy silindi",
+  REVIEW_DELETE: "Bal silindi",
   SETTINGS_UPDATE: "Tənzimləmə dəyişdi",
   CITY_CREATE: "Şəhər əlavə edildi",
   CITY_UPDATE: "Şəhər yeniləndi",
@@ -72,7 +72,7 @@ export function AdminLayout() {
     ...(admin ? [{ to: "/admin/seherler", label: "Şəhərlər", icon: MapPinned, end: false }] : []),
     ...(admin ? [{ to: "/admin/bannerler", label: "Bannerlər", icon: ImageIcon, end: false }] : []),
     { to: "/admin/sikayetler", label: "Şikayətlər", icon: Flag, end: false, badge: badges.data?.reports },
-    ...(admin ? [{ to: "/admin/reyler", label: "Rəylər", icon: Star, end: false }] : []),
+    ...(admin ? [{ to: "/admin/reyler", label: "Qiymətləndirmələr", icon: Star, end: false }] : []),
     { to: "/admin/yazismalar", label: "Yazışmalar", icon: MessageSquare, end: false },
     { to: "/admin/teklifler", label: "Təkliflər", icon: Tags, end: false },
     { to: "/admin/jurnal", label: "Jurnal", icon: ClipboardList, end: false },
@@ -347,10 +347,14 @@ export function AdminUserDetailPage() {
         <form key={person.storeName || "personal"} className="my-3 flex flex-wrap items-center gap-2" onSubmit={e=>{
           e.preventDefault();
           const value=String(new FormData(e.currentTarget).get("store")||"").trim();
-          void save({storeName:value||null});
+          if (!value) return;
+          void save({storeName:value});
         }}>
-          <input className="rounded-xl border p-2" name="store" placeholder="Mağaza adı (boş = şəxsi)" minLength={2} maxLength={64} defaultValue={person.storeName||""}/>
-          <button className="rounded-xl bg-paper p-2">Yadda saxla</button>
+          <input className="rounded-xl border p-2" name="store" required placeholder="Mağaza adı" minLength={2} maxLength={64} defaultValue={person.storeName||""}/>
+          <button className="rounded-xl bg-paper p-2">{person.storeName?"Mağaza adını yenilə":"Mağaza et"}</button>
+          {person.storeName && <button type="button" className="rounded-xl p-2 text-red-700" onClick={()=>{
+            if(window.confirm("Mağaza statusu və bütün izləyicilər silinəcək. Davam edilsin?")) void save({storeName:null});
+          }}>Şəxsi profilə çevir</button>}
           <button type="button" className="rounded-xl bg-brand-50 p-2" onClick={()=>save({trustedSeller:!person.trustedSeller})}>{person.trustedSeller?"Etibar nişanını sil":"Etibarlı satıcı nişanı ver"}</button>
         </form>
         <p className="text-mist">{person.bio}</p>
@@ -601,18 +605,18 @@ export function AdminReportsPage() {
 export function AdminReviewsPage() {
   const query = useQuery({
     queryKey: ["admin-reviews"],
-    queryFn: () => api<{ items: { id: string; rating: number; comment?: string | null; reviewer: { firstName: string; lastName: string }; reviewee: { firstName: string; lastName: string }; listing: { title: string } }[] }>("/api/admin/reviews"),
+    queryFn: () => api<{ items: { id: string; rating: number; reviewer: { firstName: string; lastName: string }; reviewee: { firstName: string; lastName: string }; listing: { title: string } }[] }>("/api/admin/reviews"),
   });
   return (
     <AdminOnly>
-      <PageTitle title="Rəylər" />
+      <PageTitle title="Qiymətləndirmələr" />
       <div className="space-y-2">
         {query.data?.items.map((review) => (
           <article key={review.id} className="flex items-center justify-between rounded-2xl border border-black/5 bg-white p-4 text-sm">
             <div>
               <p className="font-semibold">{review.reviewer.firstName} → {review.reviewee.firstName} · {review.rating}/5</p>
               <p>{review.listing.title}</p>
-              <p className="text-mist">{review.comment}</p>
+
             </div>
             <button className="rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-white" type="button" onClick={async () => { await api(`/api/admin/reviews/${review.id}`, { method: "DELETE" }); query.refetch(); }}>Sil</button>
           </article>

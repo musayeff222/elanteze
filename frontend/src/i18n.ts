@@ -1,4 +1,15 @@
 const dictionary:Record<string,string[]> = {
+ "izləyici":["takipçi","подписчиков","followers"],
+ "Mağazanı izlə":["Mağazayı takip et","Подписаться на магазин","Follow store"],
+ "İzləmədən çıx":["Takibi bırak","Отписаться","Unfollow"],
+ "İzlədiyim mağazalar":["Takip ettiğim mağazalar","Мои подписки","Stores I follow"],
+ "Hələ mağaza izləmirsiniz":["Henüz mağaza takip etmiyorsunuz","Подписок пока нет","You aren't following any stores yet"],
+ "Mağazalar yüklənmədi":["Mağazalar yüklenemedi","Не удалось загрузить магазины","Could not load stores"],
+ "Bal ver":["Puan ver","Оценить","Rate"],
+ "səs":["oy","оценок","ratings"],
+ "Satıcını qiymətləndir":["Satıcıyı puanla","Оценить продавца","Rate seller"],
+ "Bu elan üzrə satıcıya mesaj göndərdikdən sonra bal verə bilərsiniz.":["Bu ilan için satıcıya mesaj gönderdikten sonra puan verebilirsiniz.","Оценить продавца можно после отправки сообщения по этому объявлению.","Message the seller about this listing before rating them."],
+ "Bal yadda saxlanıldı":["Puan kaydedildi","Оценка сохранена","Rating saved"],
  "Giriş": [
   "Giriş",
   "Вход",

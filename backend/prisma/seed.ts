@@ -251,7 +251,7 @@ async function main() {
     ],
   });
   await prisma.review.create({
-    data: { reviewerId: buyerId, revieweeId: sellerId, listingId: iphone.id, rating: 5, comment: "Satıcı nəzakətli idi, məlumat düzgün çıxdı." },
+    data: { reviewerId: buyerId, revieweeId: sellerId, listingId: iphone.id, rating: 5 },
   });
   await prisma.favorite.create({ data: { userId: buyerId, listingId: createdListings[6].id } });
   await prisma.offer.create({ data: { listingId: iphone.id, buyerId, amount: 1800, message: "1800 AZN təklif edirəm." } });
