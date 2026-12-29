@@ -1,3 +1,4 @@
+import { CompareButton } from "./MarketTools";
 import { Heart } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
@@ -49,6 +50,7 @@ export function ListingCard({ listing, onChange }: { listing: Listing; onChange?
         >
           <Heart size={18} className={favorite ? "fill-red-500 text-red-500" : "text-ink"} />
         </button>
+        <CompareButton id={listing.id}/>
         {listing.promotion ? <span className="absolute left-2 top-2 rounded-full bg-ambercta px-3 py-1 text-xs font-bold text-ink">{listing.promotion}</span> : listing.isFeatured ? <span className="absolute left-3 top-3 rounded-full bg-ink px-2 py-1 text-[11px] font-semibold text-white">Seçilmiş</span> : null}
       </div>
       <div className="space-y-1 p-3">

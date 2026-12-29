@@ -38,3 +38,19 @@ textarea {
   nav.fixed.bottom-0 {padding-bottom: env(safe-area-inset-bottom);}
   main {padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));}
 }
+
+html.night { color-scheme: dark; }
+.night body, .night [class*="bg-[#eef1f4]"] { background:#0e1817; color:#e7f0ed; }
+.night :is(.card,.bg-white,.bg-white\/90,.bg-white\/95,.bg-white\/80,input,textarea,select,option) {
+  background-color:#192925; color:#e9f2ee; border-color:#395049;
+}
+.night :is(.bg-paper,.bg-brand-50,.bg-gray-50,.bg-slate-50,[class*="bg-[#f4f6f8]"],.hover\:bg-paper:hover,.hover\:bg-brand-50:hover) { background-color:#243b34; color:#e7f2ed; }
+.night :is(.text-ink,.text-gray-800,.text-gray-900) { color:#edf6f1; }
+.night :is(.text-brand-700,.text-brand-800,.text-brand-900) {color:#74e5b0}
+.night .text-mist {color:#b2c8c0}
+.night .text-red-600 {color:#ffa8ab}
+.night :is(.bg-ambercta,.bg-amber-50,.bg-green-50,.bg-red-50,.bg-amber-100,.bg-green-100,.bg-red-100,.bg-slate-100) {color:#19211c}
+.night :is(.border,.border-t,.border-b,td,th) {border-color:#395049}
+.night .card {box-shadow:0 3px 14px #0002}
+.night .bg-brand-700,.night .bg-brand-800 {color:white}
+.night .rounded-t.bg-\[\#0c1412\] {background:#74e5b0}

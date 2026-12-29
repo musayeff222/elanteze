@@ -1,3 +1,4 @@
+import { searches } from "./searches";
 import { storeRouter } from "./stores";
 import { Router } from "express";
 import { adminRouter } from "./admin";
@@ -26,4 +27,5 @@ apiRouter.use("/offers", offerRouter);
 apiRouter.use("/uploads", uploadRouter);
 apiRouter.use("/admin", adminRouter);
 apiRouter.use("/stores", storeRouter);
+apiRouter.use("/searches",searches);
 apiRouter.use(catalogRouter);

@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { ThemeSwitch } from "../components/MarketTools";
+import { useQuery,useQueryClient } from "@tanstack/react-query";
 import {
   ClipboardList,
   Flag,
@@ -27,6 +28,7 @@ import { categoryIcon, reportReasons, roleLabel, statusLabel } from "../labels";
 import { Category, Listing, ListingStatus, Role, User } from "../types";
 
 const actionLabel: Record<string, string> = {
+  BANNER_CREATE:"Banner yaradıldı", BANNER_UPDATE:"Banner yeniləndi", BANNER_DELETE:"Banner silindi",
   USER_UPDATE: "İstifadəçi yeniləndi",
   USER_DELETE: "İstifadəçi silindi",
   LISTING_APPROVE: "Elan təsdiqləndi",
@@ -117,6 +119,7 @@ export function AdminLayout() {
             <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Elan axtar..." className="w-full rounded-full border border-black/10 bg-[#f4f6f8] py-2 pl-9 pr-3 text-sm outline-none" />
           </form>
           <div className="ml-auto flex items-center gap-3">
+            <ThemeSwitch/>
             <a href="/" className="text-sm font-semibold text-mist">Sayta bax</a>
             <div className="text-right text-sm">
               <div className="font-semibold">{user?.firstName} {user?.lastName}</div>
@@ -211,6 +214,7 @@ export function AdminDashboard() {
           </article>
         ))}
       </div>
+      <InsightsPanel/>
       <div className="grid gap-4 lg:grid-cols-2">
         <Chart title="Yeni elanlar, 14 gün" rows={stats.listingsByDay} />
         <Chart title="Yeni istifadəçilər, 14 gün" rows={stats.usersByDay} />
@@ -513,55 +517,61 @@ export function AdminCitiesPage() {
   );
 }
 
-export function AdminBannersPage() {
-  const { push } = useToast();
-  const query = useQuery({ queryKey: ["admin-banners"], queryFn: () => api<{ items: { id: string; title: string; imageUrl: string; link?: string | null; isActive: boolean }[] }>("/api/admin/banners") });
-  const [title, setTitle] = useState("");
-  const [link, setLink] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  return (
-    <AdminOnly>
-      <PageTitle title="Bannerlər" text="Ana səhifədə görünən şəkillər." />
-      <form className="mb-4 space-y-2 rounded-2xl border border-black/5 bg-white p-4" onSubmit={async (event) => {
-        event.preventDefault();
-        try {
-          await api("/api/admin/banners", { method: "POST", body: JSON.stringify({ title, imageUrl, link: link || null, isActive: true, sortOrder: 0 }) });
-          setTitle(""); setLink(""); setImageUrl("");
-          query.refetch();
-        } catch (error) {
-          push(error instanceof Error ? error.message : "Əlavə olunmadı");
-        }
-      }}>
-        <input className="w-full rounded-2xl border px-3 py-2 text-sm" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Başlıq" required />
-        <input className="w-full rounded-2xl border px-3 py-2 text-sm" value={link} onChange={(event) => setLink(event.target.value)} placeholder="Keçid (istəyə bağlı)" />
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={async (event) => {
-          const file = event.target.files?.[0];
-          if (!file) return;
-          const uploaded = await uploadFile("/api/uploads/image", file);
-          setImageUrl(uploaded.url);
-        }} />
-        {imageUrl ? <img src={imageUrl} alt="" className="h-24 rounded-xl object-cover" /> : null}
-        <button className="rounded-full bg-[#0c1412] px-4 py-2 text-sm font-bold text-white" type="submit" disabled={!imageUrl}>Banner əlavə et</button>
-      </form>
-      <div className="grid gap-3 md:grid-cols-2">
-        {query.data?.items.map((banner) => (
-          <article key={banner.id} className="overflow-hidden rounded-2xl border border-black/5 bg-white">
-            <img src={banner.imageUrl} alt="" className="h-36 w-full object-cover" />
-            <div className="flex items-center justify-between p-3 text-sm">
-              <div>
-                <div className="font-semibold">{banner.title}</div>
-                <Pill tone={banner.isActive ? "green" : "slate"}>{banner.isActive ? "Aktiv" : "Gizli"}</Pill>
-              </div>
-              <div className="flex gap-2">
-                <Mini onClick={async () => { await api(`/api/admin/banners/${banner.id}`, { method: "PATCH", body: JSON.stringify({ isActive: !banner.isActive }) }); query.refetch(); }}>{banner.isActive ? "Gizlət" : "Göstər"}</Mini>
-                <button className="text-red-600" type="button" onClick={async () => { await api(`/api/admin/banners/${banner.id}`, { method: "DELETE" }); query.refetch(); }}>Sil</button>
-              </div>
-            </div>
-          </article>
-        ))}
+type BannerRow={id:string;title:string;imageUrl:string;link?:string|null;isActive:boolean;sortOrder:number};
+const blankBanner={id:"",title:"",imageUrl:"",link:"",isActive:true,sortOrder:0};
+export function AdminBannersPage(){
+  const {push}=useToast();
+  const client=useQueryClient();
+  const [form,setForm]=useState<BannerRow>(blankBanner);
+  const [busy,setBusy]=useState(false);
+  const path="/api/admin/banners";
+  const query=useQuery({queryKey:["admin-banners"],queryFn:()=>api<{items:BannerRow[]}>(path)});
+  async function save(id:string,changes?:Partial<BannerRow>){
+    setBusy(true);
+    try{
+      await api(path+(id?"/"+id:""),{method:!changes?"DELETE":id?"PATCH":"POST",body:JSON.stringify(changes)});
+      if(id===form.id)setForm(blankBanner);
+      await Promise.all([query.refetch(),client.invalidateQueries({queryKey:["banners"]})]);
+      push("Yadda saxlanıldı");
+    }catch(err){push((err as Error).message)}finally{setBusy(false)}
+  }
+  return <AdminOnly>
+    <PageTitle title="Bannerlər" text="Kiçik sıra nömrəsi olan reklam əvvəl görünür."/>
+    <form className="card mb-5 grid gap-3 p-4 text-sm" onSubmit={e=>{
+      e.preventDefault();
+      const {id,title,link,isActive,imageUrl,sortOrder}=form;
+      void save(id,{title,imageUrl,link:link||null,isActive,sortOrder});
+    }}>
+      <input className="rounded-xl border p-3" value={form.title} placeholder="Başlıq" minLength={2} maxLength={80} required onChange={e=>setForm({...form,title:e.target.value})}/>
+      <input className="rounded-xl border p-3" placeholder="Keçid · /axtaris və ya https://" value={form.link||""} onChange={e=>setForm({...form,link:e.target.value})}/>
+      <div className="flex flex-wrap items-center gap-4">
+        <label>Sıra <input className="w-20 rounded-lg border p-2" type="number" min={0} max={9999} required value={form.sortOrder} onChange={e=>setForm({...form,sortOrder:Number(e.target.value)})}/></label>
+        <label><input type="checkbox" checked={form.isActive} onChange={e=>setForm({...form,isActive:e.target.checked})}/> Aktiv</label>
       </div>
-    </AdminOnly>
-  );
+      <input disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" onChange={async e=>{
+        const file=e.target.files?.[0];if(!file)return;
+        e.target.value="";setBusy(true);
+        try{const img=await uploadFile("/api/uploads/image",file);setForm(old=>({...old,imageUrl:img.url}))}
+        catch(err){push((err as Error).message)}finally{setBusy(false)}
+      }}/>
+      {form.imageUrl&&<img className="h-28 rounded-xl object-cover" src={form.imageUrl} alt={form.title}/>}
+      <button disabled={busy||!form.imageUrl} className="rounded-full bg-brand-700 p-3 font-bold text-white disabled:opacity-50">{form.id?"Dəyişiklikləri saxla":"Banner əlavə et"}</button>
+      {form.id&&<button type="button" disabled={busy} onClick={()=>setForm(blankBanner)}>Ləğv et</button>}
+    </form>
+    {query.isError&&<p>Bannerlər yüklənmədi</p>}
+    <div className="grid gap-3 lg:grid-cols-2">{query.data?.items.map(row=><article key={row.id} className="card overflow-hidden">
+      <img src={row.imageUrl} alt={row.title} className="h-36 w-full object-cover"/>
+      <div className="space-y-2 p-4 text-sm">
+        <strong>{row.sortOrder} · {row.title} · {row.isActive?"Aktiv":"Gizli"}</strong>
+        <p>{row.link}</p>
+        <div className="flex gap-4">
+          <button disabled={busy} onClick={()=>{setForm(row);window.scrollTo(0,0)}}>Redaktə et</button>
+          <button disabled={busy} onClick={()=>save(row.id,{isActive:!row.isActive})}>{row.isActive?"Gizlət":"Göstər"}</button>
+          <button disabled={busy} className="text-red-600" onClick={()=>{if(confirm("Banner silinsin?"))void save(row.id)}}>Sil</button>
+        </div>
+      </div>
+    </article>)}</div>
+  </AdminOnly>
 }
 
 export function AdminReportsPage() {
@@ -715,12 +725,12 @@ export function AdminAuditPage() {
   const [page, setPage] = useState(1);
   const query = useQuery({
     queryKey: ["admin-audit", q, page],
-    queryFn: () => api<{ items: { id: string; action: string; entity: string; createdAt: string; actor?: { firstName: string; lastName: string } | null }[]; page: number; pages: number }>(`/api/admin/audit?q=${encodeURIComponent(q)}&page=${page}`),
+    queryFn: () => api<{ items: { id: string; action: string; entity: string; entityId?:string; createdAt: string; actor?: { firstName: string; lastName: string } | null }[]; page: number; pages: number }>(`/api/admin/audit?q=${encodeURIComponent(q)}&page=${page}`),
   });
   return (
     <div>
       <PageTitle title="Əməliyyat jurnalı" />
-      <input className="mb-4 rounded-2xl border px-3 py-2 text-sm" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }} placeholder="Əməliyyat və ya obyekt" />
+      <input className="mb-4 rounded-2xl border px-3 py-2 text-sm" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }} placeholder="Ad, əməliyyat, obyekt və ya ID" />
       <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white">
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase text-mist"><tr><th className="px-4 py-3">Əməliyyat</th><th>Kim</th><th>Obyekt</th><th>Tarix</th></tr></thead>
@@ -729,8 +739,8 @@ export function AdminAuditPage() {
               <tr key={item.id} className="border-t border-black/5">
                 <td className="px-4 py-3">{actionLabel[item.action] || item.action}</td>
                 <td>{item.actor ? `${item.actor.firstName} ${item.actor.lastName}` : "—"}</td>
-                <td>{item.entity}</td>
-                <td>{formatDate(item.createdAt)}</td>
+                <td>{item.entity}<small className="block text-mist">{item.entityId}</small></td>
+                <td>{new Date(item.createdAt).toLocaleString("az-AZ")}</td>
               </tr>
             ))}
           </tbody>
@@ -820,3 +830,34 @@ export function AdminSettingsPage() {
 
 export { AdminListingsPage } from "./AdminListings";
 
+
+const measures:Record<string,string>={
+  users:"Qeydiyyat",listings:"Yeni elan",sold:"Satılmış",messages:"Mesaj",
+  offers:"Təklif",favorites:"Favori",searches:"Saxlanan axtarış",follows:"Mağaza izləməsi",reports:"Şikayət"
+};
+type Insights={current:Record<string,number>;previous:Record<string,number>;top:{id:string;title:string;viewCount:number}[]};
+function InsightsPanel(){
+  const [days,setDays]=useState(30);
+  const {data,isError}=useQuery({queryKey:["insights",days],queryFn:()=>api<Insights>("/api/admin/insights?days="+days)});
+  return <section className="card space-y-4 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-lg font-bold">Əvvəlki dövrlə müqayisə</h2>
+      <select className="rounded-xl border p-2" aria-label="Dövr" value={days} onChange={e=>setDays(Number(e.target.value))}>
+        {[7,30,90].map(n=><option key={n} value={n}>Son {n} gün</option>)}
+      </select>
+    </div>
+    {!data?(isError?"Statistika yüklənmədi":"Yüklənir…"):<>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+        {Object.entries(measures).map(([k,label])=>{
+          const diff=data.current[k]-data.previous[k];
+          return <div key={k} className="rounded-xl bg-paper p-3 text-sm">
+            <div>{label}</div><b className="mr-3 text-xl">{data.current[k]}</b>
+            <span className="text-mist">əvvəl {data.previous[k]} ({diff>0?"+":""}{diff})</span>
+          </div>
+        })}
+      </div>
+      <h3 className="font-semibold">Dövrdə yaradılan elanlar · ən çox baxılanlar</h3>
+      {data.top.map(item=><div key={item.id} className="flex justify-between gap-3 text-sm"><span>{item.title}</span><b>{item.viewCount}</b></div>)}
+    </>}
+  </section>
+}

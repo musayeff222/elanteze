@@ -9,6 +9,7 @@ import { SocketProvider } from "./context/SocketContext";
 import { ToastProvider } from "./context/ToastContext";
 import "./index.css";
 
+try{document.documentElement.classList.toggle("night",localStorage.getItem("alver-theme")==="night")}catch{}
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });

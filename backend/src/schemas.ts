@@ -206,12 +206,19 @@ export const settingsSchema = z.object({
   }),
 });
 
-export const bannerSchema = z.object({
-  body: z.object({
-    title: z.string().trim().min(2).max(80),
-    imageUrl: z.string().min(1),
-    link: z.string().optional().nullable(),
-    sortOrder: z.number().int().optional(),
-    isActive: z.boolean().optional(),
-  }),
-});
+const bannerBody=z.object({
+  title:z.string().trim().min(2).max(80),
+  imageUrl:z.string().regex(/^\/uploads\/[a-f0-9]{32}(_thumb)?\.webp$/),
+  link:z.string().trim().max(1000).refine(value=>{
+    if(/[\\\s]/.test(value)) return false;
+    try {
+      const url=new URL(value,"https://alver.invalid");
+      return value.startsWith("/") ? !value.startsWith("//") && url.origin==="https://alver.invalid" :
+        value.startsWith("https://") && url.protocol==="https:" && !url.username && !url.password;
+    } catch {return false}
+  },"Yerli yol və ya HTTPS keçidi daxil edin").nullable().optional(),
+  sortOrder:z.number().int().min(0).max(9999).optional(),
+  isActive:z.boolean().optional(),
+}).strict();
+export const bannerSchema=z.object({body:bannerBody});
+export const bannerPatch=z.object({body:bannerBody.partial()});

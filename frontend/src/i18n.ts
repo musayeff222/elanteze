@@ -1,4 +1,13 @@
 const dictionary:Record<string,string[]> = {
+ "Qaranlıq rejim":["Karanlık mod","Тёмный режим","Dark mode"],
+ "Müqayisə":["Karşılaştır","Сравнить","Compare"],
+ "Axtarışı yadda saxla":["Aramayı kaydet","Сохранить поиск","Save search"],
+ "Yadda saxlanmış axtarışlar":["Kayıtlı aramalar","Сохранённые поиски","Saved searches"],
+ "Axtarış favorilərə əlavə edildi. Bildirişlər aktivdir.":["Arama favorilere eklendi. Bildirimler açık.","Поиск сохранён. Уведомления включены.","Search saved to favorites. Alerts enabled."],
+ "Ən çox 4 elan seçin":["En fazla 4 ilan seçin","Выберите до 4 объявлений","Choose up to 4 listings"],
+ "Bildiriş aktivdir":["Bildirim açık","Уведомления включены","Alerts on"],
+ "Bildiriş bağlıdır":["Bildirim kapalı","Уведомления выключены","Alerts off"],
+ "Axtarış silinsin?":["Arama silinsin mi?","Удалить поиск?","Delete search?"],
  "izləyici":["takipçi","подписчиков","followers"],
  "Mağazanı izlə":["Mağazayı takip et","Подписаться на магазин","Follow store"],
  "İzləmədən çıx":["Takibi bırak","Отписаться","Unfollow"],

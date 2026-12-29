@@ -7,7 +7,7 @@ import { foldAz, slugify, sanitizeText } from "../lib/text";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { requireAuth, requireRole } from "../middleware/auth";
 import { validate } from "../middleware/validate";
-import { bannerSchema, categorySchema, rejectSchema, reportAdminSchema, settingsSchema, updateCategorySchema, userAdminSchema } from "../schemas";
+import { bannerPatch, bannerSchema, categorySchema, rejectSchema, reportAdminSchema, settingsSchema, updateCategorySchema, userAdminSchema } from "../schemas";
 import { audit, notify } from "../services/notify";
 import { DEFAULT_SETTINGS, getSettings } from "../services/settings";
 import { favoriteInclude } from "../services/listings";
@@ -283,6 +283,7 @@ adminRouter.get(
     const limit = 12;
     const where: Prisma.ListingWhereInput = {};
     if (featured) where.isFeatured = true;
+    if(req.query.risk==="1") where.riskReason={not:null};
     if(req.query.requests==="1") where.requestedPromotion={not:null};
     if (category) where.category = { OR: [{ id: category }, { slug: category }] };
     if (city) where.city = { OR: [{ id: city }, { slug: city }] };
@@ -329,6 +330,7 @@ adminRouter.get(
     res.json({
       items: rows.map((row) => ({
         ...serializeListing(row as ListingRecord, { showPhone: true, ownerView: true }),
+        riskReason:row.riskReason,
         reports: row._count.reports,
         conversations: row._count.conversations,
         offers: row._count.offers,
@@ -767,6 +769,7 @@ adminRouter.post(
   validate(bannerSchema),
   asyncHandler(async (req, res) => {
     const banner = await prisma.banner.create({ data: req.body });
+    await audit({actorId:req.user!.id,action:"BANNER_CREATE",entity:"Banner",entityId:banner.id});
     res.status(201).json({ message: "Banner əlavə edildi", banner });
   }),
 );
@@ -774,8 +777,10 @@ adminRouter.post(
 adminRouter.patch(
   "/banners/:id",
   requireRole("ADMIN", "SUPER_ADMIN"),
+  validate(bannerPatch),
   asyncHandler(async (req, res) => {
     const banner = await prisma.banner.update({ where: { id: req.params.id }, data: req.body });
+    await audit({actorId:req.user!.id,action:"BANNER_UPDATE",entity:"Banner",entityId:banner.id});
     res.json({ message: "Banner yeniləndi", banner });
   }),
 );
@@ -785,6 +790,7 @@ adminRouter.delete(
   requireRole("ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     await prisma.banner.delete({ where: { id: req.params.id } });
+    await audit({actorId:req.user!.id,action:"BANNER_DELETE",entity:"Banner",entityId:req.params.id});
     res.json({ message: "Banner silindi" });
   }),
 );
@@ -974,13 +980,13 @@ adminRouter.get(
     const limit = 30;
     const q = String(req.query.q || "").trim();
     const where: Prisma.AuditLogWhereInput = q
-      ? { OR: [{ action: { contains: q, mode: "insensitive" } }, { entity: { contains: q, mode: "insensitive" } }] }
+      ? { OR: [{entityId:{contains:q}},{actor:{firstName:{contains:q,mode:"insensitive"}}},{actor:{lastName:{contains:q,mode:"insensitive"}}},{ action: { contains: q, mode: "insensitive" } }, { entity: { contains: q, mode: "insensitive" } }] }
       : {};
     const [total, items] = await prisma.$transaction([
       prisma.auditLog.count({ where }),
       prisma.auditLog.findMany({
         where,
-        include: { actor: { select: { firstName: true, lastName: true } } },
+        select: {id:true,action:true,entity:true,entityId:true,createdAt:true,actor: { select: { firstName: true, lastName: true } } },
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
@@ -989,3 +995,25 @@ adminRouter.get(
     res.json({ items, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
   }),
 );
+
+adminRouter.get("/insights",asyncHandler(async(req,res)=>{
+  const days=[7,30,90].includes(Number(req.query.days))?Number(req.query.days):30;
+  const end=new Date();
+  const start=new Date(+end-days*86400000);
+  const before=new Date(+start-days*86400000);
+  async function period(gte:Date,lt:Date){
+    const createdAt={gte,lt};
+    const [users,listings,sold,messages,offers,favorites,searches,follows,reports]=await prisma.$transaction([
+      prisma.user.count({where:{createdAt}}),prisma.listing.count({where:{createdAt}}),
+      prisma.listing.count({where:{soldAt:createdAt,status:"SOLD"}}),
+      prisma.message.count({where:{createdAt}}),prisma.offer.count({where:{createdAt}}),
+      prisma.favorite.count({where:{createdAt}}),prisma.savedSearch.count({where:{createdAt}}),
+      prisma.storeFollow.count({where:{createdAt}}),prisma.report.count({where:{createdAt}})
+    ]);
+    return {users,listings,sold,messages,offers,favorites,searches,follows,reports};
+  }
+  const [current,previous,top]=await Promise.all([period(start,end),period(before,start),
+    prisma.listing.findMany({where:{createdAt:{gte:start,lt:end},status:{not:"DELETED"}},
+      orderBy:{viewCount:"desc"},take:5,select:{id:true,title:true,viewCount:true}})]);
+  res.json({current,previous,top});
+}));

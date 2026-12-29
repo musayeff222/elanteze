@@ -285,3 +285,64 @@ describe("ALVER API", () => {
     expect(forgot.body.devResetLink).toContain("token=");
   });
 });
+
+it("saxlanmış axtarışlar yalnız ilk təsdiqdə uyğun istifadəçiyə bir dəfə bildirilir",async()=>{
+  const path="/api/searches";
+  const saved={q:"qulaqciq",seher:cityId,min:"20",max:"80",kateqoriya:categoryId};
+  expect((await request(app).get(path)).status).toBe(401);
+  const row=(await adminAgent.post(path).send(saved)).body;
+  expect((await adminAgent.post(path).send(saved)).body.id).toBe(row.id);
+  expect((await buyerAgent.patch(path+"/"+row.id).send({enabled:false})).status).toBe(404);
+  expect((await adminAgent.patch(path+"/"+row.id).send({enabled:false})).status).toBe(200);
+  expect((await adminAgent.get(path)).body.items[0].enabled).toBe(false);
+  await adminAgent.patch(path+"/"+row.id).send({enabled:true});
+  const image=await prisma.listingImage.findFirstOrThrow({where:{listingId}});
+  const input={title:"Qulaqcıq test nümunəsi",description:"Əvvəlcədən beh göndərin, məhsul tam yenidir.",
+    price:45,condition:"GOOD",phone:"+994501112233",categoryId,cityId,districtId,
+    images:[{url:image.url,thumbnailUrl:image.thumbnailUrl,isCover:true}]};
+  const noteCount=()=>prisma.notification.count({where:{userId:row.userId,type:"SEARCH_MATCH"}});
+  const first=await buyerAgent.post("/api/listings").send({...input,price:90});
+  expect(first.body.listing.status).toBe("PENDING");
+  await adminAgent.post("/api/admin/listings/"+first.body.listing.id+"/approve");
+  expect(await noteCount()).toBe(0);
+  await adminAgent.post(path).send({q:"Qulaqcıq"});
+  const second=await buyerAgent.post("/api/listings").send(input);
+  const id=second.body.listing.id;
+  const risks=(await adminAgent.get("/api/admin/listings?risk=1")).body.items;
+  expect(risks.find((l:any)=>l.id===id).riskReason).toContain("Oxşar");
+  expect(risks.find((l:any)=>l.id===id).riskReason).toContain("ödəniş");
+  expect(await noteCount()).toBe(0);
+  for(let i=0;i<2;i++)expect((await adminAgent.post("/api/admin/listings/"+id+"/approve")).status).toBe(200);
+  expect(await noteCount()).toBe(1);
+  expect((await adminAgent.delete(path+"/"+row.id)).status).toBe(200);
+  expect((await adminAgent.get(path)).body.items.length).toBe(1);
+});
+
+it("favori üçün yalnız təsdiqlənən endirim bildirilir",async()=>{
+  const count=()=>prisma.notification.count({where:{type:"FAVORITE_PRICE_CHANGE"}});
+  const path="/api/admin/listings/"+listingId+"/approve";
+  await adminAgent.post(path);
+  expect((await buyerAgent.patch("/api/listings/"+listingId).send({price:85})).status).toBe(200);
+  expect(await count()).toBe(0);
+  await adminAgent.post(path);
+  expect(await count()).toBe(1);
+  await buyerAgent.patch("/api/listings/"+listingId).send({price:95});
+  await adminAgent.post(path);
+  expect(await count()).toBe(1);
+});
+
+it("banner, jurnal və dövr statistikası",async()=>{
+  const path="/api/admin/banners";
+  const imageUrl=(await prisma.listingImage.findFirstOrThrow({where:{listingId}})).url;
+  expect((await buyerAgent.get(path)).status).toBe(403);
+  const banner=await adminAgent.post(path).send({title:"Sınaq",imageUrl,link:"/axtaris"});
+  expect(banner.status).toBe(201);
+  const id=banner.body.banner.id;
+  expect((await adminAgent.patch(path+"/"+id).send({link:"http://example.org"})).status).toBeGreaterThanOrEqual(400);
+  expect((await adminAgent.patch(path+"/"+id).send({isActive:false,sortOrder:7})).status).toBe(200);
+  expect((await request(app).get("/api/banners")).body.items.some((b:any)=>b.id===id)).toBe(false);
+  expect((await adminAgent.delete(path+"/"+id)).status).toBe(200);
+  expect((await adminAgent.get("/api/admin/audit?q="+id)).body.total).toBe(3);
+  expect((await adminAgent.get("/api/admin/insights?days=7")).body.current.listings).toBeGreaterThan(0);
+  expect((await buyerAgent.get("/api/admin/insights")).status).toBe(403);
+});

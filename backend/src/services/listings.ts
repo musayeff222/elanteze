@@ -1,3 +1,4 @@
+import { screen } from "./screen";
 import { ItemCondition, ListingStatus, Prisma } from "@prisma/client";
 import { publicListing } from "./visibility";
 import { config } from "../config";
@@ -129,7 +130,8 @@ export async function createListing(
   const expiresAt = new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000);
   const user = await prisma.user.findUnique({ where: { id: userId } });
 
-  const status: ListingStatus = settings.autoApproveListings === "true" && (user?.emailVerified || user?.phoneVerified) ? "ACTIVE" : "PENDING";
+  const riskReason=await screen(userId,input.title,input.description,input.price,input.phone);
+  const status: ListingStatus = !riskReason && settings.autoApproveListings === "true" && (user?.emailVerified || user?.phoneVerified) ? "ACTIVE" : "PENDING";
   const created = await prisma.listing.create({
     data: {
       title: sanitizeText(input.title),
@@ -144,7 +146,7 @@ export async function createListing(
       cityId: taxonomy.city.id,
       districtId: taxonomy.district?.id,
       userId,
-      status,
+      status, riskReason,
       expiresAt,
       images: {
         create: images.map((image, index) => ({
@@ -327,7 +329,7 @@ export async function updateListing(
   });
 
   if (input.images) assertUploads(input.images, input.videos || []);
-  const priceChanged = input.price !== undefined && Number(existing.price) !== input.price;
+
   const resubmit = !isStaff && ["ACTIVE", "REJECTED", "EXPIRED"].includes(existing.status);
 
   const data: Prisma.ListingUpdateInput = {
@@ -352,6 +354,7 @@ export async function updateListing(
 
   const title = input.title ? sanitizeText(input.title) : existing.title;
   const description = input.description ? sanitizeText(input.description) : existing.description;
+  data.riskReason=await screen(existing.userId,title,description,input.price??Number(existing.price),input.phone??existing.phone,listingId);
   data.searchText = buildSearchText([
     title,
     description,
@@ -388,23 +391,6 @@ export async function updateListing(
     }
     await tx.listing.update({ where: { id: listingId }, data });
   });
-
-  if (!resubmit && priceChanged && input.price !== undefined) {
-    const favorites = await prisma.favorite.findMany({ where: { listingId } });
-    await Promise.all(
-      favorites
-        .filter((fav) => fav.userId !== existing.userId)
-        .map((fav) =>
-          notify({
-            userId: fav.userId,
-            type: "FAVORITE_PRICE_CHANGE",
-            title: "Favori elanın qiyməti dəyişdi",
-            body: `${existing.title} elanının yeni qiyməti ${input.price} AZN oldu.`,
-            link: `/elan/${existing.slug}`,
-          }),
-        ),
-    );
-  }
 
   const listing = await prisma.listing.findUniqueOrThrow({
     where: { id: listingId },

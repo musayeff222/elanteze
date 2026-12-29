@@ -1,3 +1,4 @@
+import { SavedSearches } from "../components/MarketTools";
 import { FollowedStores } from "../components/StoreFollow";
 import { t } from "../i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +22,7 @@ export function FavoritesPage() {
     <div>
       <Seo title={t("Favorilər")} />
       <h1 className="mb-4 text-2xl font-extrabold">{t("Favorilər")}</h1>
+      <SavedSearches/>
       <FollowedStores />
       {query.data?.items.length ? <ListingGrid items={query.data.items} onChange={() => query.refetch()} /> : <Empty title="Favori elan yoxdur" />}
     </div>
@@ -29,7 +31,7 @@ export function FavoritesPage() {
 
 export function NotificationsPage() {
   const client = useQueryClient();
-  const query = useQuery({ queryKey: ["notifications"], queryFn: () => api<{ items: AppNotification[] }>("/api/notifications") });
+  const query = useQuery({ queryKey: ["notifications"], refetchInterval:30000, queryFn: () => api<{ items: AppNotification[] }>("/api/notifications") });
 
   async function read(id: string, link?: string | null) {
     await api(`/api/notifications/${id}/read`, { method: "PATCH" });

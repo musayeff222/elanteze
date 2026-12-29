@@ -1,3 +1,4 @@
+import { CompareTray,ThemeSwitch } from "./MarketTools";
 import { t,lang } from "../i18n";
 import {
   Bell,
@@ -120,8 +121,9 @@ export function Layout() {
   return (
     <div className="min-h-screen pb-20 md:pb-0">
       <header className="sticky top-0 z-40 border-b border-black/5 bg-white/90 backdrop-blur">
-        <div className="container-app flex h-[72px] items-center gap-3">
+        <div className="container-app flex h-[72px] items-center gap-1 lg:gap-3">
           <Logo />
+          <ThemeSwitch/>
           <select aria-label="Dil / Language" className="rounded-lg border bg-white px-1 py-2 text-xs font-bold" value={lang} onChange={e=>{localStorage.setItem("alver_language",e.target.value);window.location.reload()}}>
             {["az","tr","ru","en"].map(l=><option key={l} value={l}>{l.toUpperCase()}</option>)}
           </select>
@@ -235,6 +237,7 @@ export function Layout() {
       ) : null}
 
       <main className="container-app py-6">
+        <CompareTray/>
         <Outlet />
       </main>
 

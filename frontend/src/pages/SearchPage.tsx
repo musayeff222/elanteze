@@ -1,3 +1,4 @@
+import { SaveSearch } from "../components/MarketTools";
 import { t } from "../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
@@ -84,6 +85,7 @@ export function SearchPage() {
           <SlidersHorizontal size={16} /> {t("Filter")}
         </Button>
       </div>
+      <SaveSearch params={params} category={category}/>
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <aside className={`${mobileFilters ? "fixed inset-0 z-50 overflow-auto bg-white p-4" : "hidden"} lg:static lg:block lg:bg-transparent lg:p-0`}>
           <form onSubmit={onSearch} className="card space-y-3 p-4 pb-24 lg:pb-4">
