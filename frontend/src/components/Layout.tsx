@@ -122,6 +122,7 @@ export function Layout() {
     next.startsWith("/mesajlar");
 
   if(settings.maintenance&&!staff)return <main className="mx-auto max-w-lg p-8 text-center"><Logo/><h1 className="my-6 text-2xl font-bold">Texniki işlər gedir</h1><p>Bir az sonra yenidən cəhd edin.</p><button className="mt-6 text-brand-700" onClick={()=>window.location.reload()}>Yenilə</button></main>;
+  if (/^\/(?:elan-yerlesdir|elan\/[^/]+\/redakte)\/?$/i.test(location.pathname)) return <Outlet />;
   return (
     <div className={inbox ? "inbox-layout" : "min-h-screen pb-20 md:pb-0"}>
       <header className="sticky top-0 z-40 border-b border-black/5 bg-white/90 backdrop-blur">
