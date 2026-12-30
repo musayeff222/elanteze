@@ -116,3 +116,48 @@ body:has(.ad-editor) .fixed.bottom-20{bottom:calc(82px + env(safe-area-inset-bot
 @media(max-width:359px){.editor-steps span{display:none}.editor-row h1{font-size:14px}}
 @media(max-height:460px){.editor-head .editor-row{padding-block:3px}.editor-steps button{display:none}.editor-steps{padding:0;height:3px}.editor-actions .editor-row{padding-block:5px}.editor-next,.editor-prev{height:40px;min-height:40px}}
 @media(prefers-reduced-motion:reduce){.editor-track>div{transition:none}}
+
+/* Listing category browser and continuous form */
+.listing-sheet .editor-head{border-bottom:1px solid var(--line)}
+.sheet-bar,.sheet-main,.cat-search{width:min(100%,720px);margin:auto}
+.sheet-bar{display:grid;grid-template-columns:66px 1fr 66px;align-items:center;padding:5px 8px}
+.sheet-bar h1{text-align:center;font-size:18px;font-weight:650}
+.sheet-bar button{display:grid;place-items:center;min-width:44px;min-height:44px;justify-self:start;color:var(--accent)}
+.sheet-bar button:last-of-type:not(:first-child){justify-self:end;color:#c44326}
+.night .sheet-bar button:last-of-type:not(:first-child){color:#ff9779}
+.cat-search{display:flex;align-items:center;gap:10px;width:min(688px,calc(100% - 32px));margin-bottom:12px;padding:0 12px;border:1px solid var(--line);border-radius:11px;color:var(--accent);background:var(--subtle)}
+.cat-search input{width:100%;min-width:0;height:42px;background:transparent!important;border:none;outline:none}
+.cat-search:focus-within{border-color:var(--accent)}
+.sheet-main{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.sheet-main section{background:var(--surface);padding:0 16px;margin-bottom:10px}
+.sheet-main section>p{padding:12px 0}
+.sheet-main section>:last-child{border-bottom:0}
+.sheet-main small,.sheet-main section>label>span{display:block;font-size:13px;line-height:1.5;color:#62756f}
+.night .sheet-main small,.night .sheet-main section>label>span{color:#acc4bb}
+.cat-line,.contact-line,.sheet-main section>label{padding:11px 0;width:100%;min-height:57px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+.cat-line{display:flex;align-items:center;gap:13px;font-size:16px}
+.cat-line:active{background:var(--subtle)}
+.cat-line>span:not(.cat-photo){flex:1;min-width:0}
+.cat-line small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cat-line>svg,.cat-photo{color:var(--accent)}
+.cat-photo{display:grid;place-items:center;position:relative;overflow:hidden;background:var(--subtle);width:46px;height:46px;border-radius:11px}
+.cat-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cat-line i{border:2px solid var(--line);border-radius:50%;width:20px;height:20px}
+.cat-line i[data-selected=true]{border:6px solid var(--accent)}
+.cat-line b{background:#97a6a2;padding:3px;border-radius:26px;width:48px}
+.cat-line b:after{content:"";display:block;border-radius:50%;background:white;width:24px;height:24px;transition:transform .15s}
+.cat-line[aria-checked=true] b{background:#09815d}
+.cat-line[aria-checked=true] b:after{transform:translateX(18px)}
+.sheet-main section>label :is(input,select,textarea){background:transparent;border:0;border-radius:0;box-shadow:none;margin:0;padding:3px 0;font-size:16px;height:auto;min-height:30px}
+.sheet-main section>label:focus-within{box-shadow:inset 0 -2px var(--accent)}
+.sheet-main section>label textarea{min-height:95px}
+.sheet-main :is(.sheet-details,.sheet-media,.sheet-submit){padding-block:16px}
+.photo-box{position:relative;text-align:center;border:1px dashed var(--accent);color:var(--accent);border-radius:12px;padding:23px 0;background:var(--subtle);margin-bottom:8px}
+.photo-box input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}
+.photo-box:focus-within{outline:2px solid var(--accent)}
+.sheet-media details,.sheet-media .grid:not(:empty){margin-top:12px;font-size:14px}
+.sheet-media summary{cursor:pointer;color:var(--accent)}
+.sheet-submit button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border-radius:12px}
+.sheet-submit button[type=button]{color:var(--accent);font-size:14px}
+@media(min-width:740px){.sheet-main{padding-top:16px}.sheet-main section{border:1px solid var(--line);border-radius:14px;padding-inline:22px}}
+@media(max-width:739px){.listing-sheet{background:#edf2ef}.night .listing-sheet{background:#0e1916}}

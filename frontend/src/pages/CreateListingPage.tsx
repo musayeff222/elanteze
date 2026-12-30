@@ -2,8 +2,8 @@ import { t } from "../i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { categoryIcon } from "../labels";
 import { useAuth } from "../context/AuthContext";
-import { Attributes, Spec, fieldsFor, useConfig, keyFor, SpecTable } from "../components/Attributes";
-import { ArrowLeft, ArrowRight, X, Check, Bookmark, Package, Camera, Star, Trash2 } from "lucide-react";
+import { Attributes, Spec, fieldsFor, useConfig, keyFor } from "../components/Attributes";
+import { ArrowLeft, ChevronRight, Search, Check, Bookmark, Camera, Star, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useBlocker, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, uploadFile } from "../api";
@@ -32,7 +32,14 @@ function ListingEditor({ initialId }: { initialId: string }) {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { push } = useToast();
-  const [step, setStep] = useState(0);
+  const [screen, show] = useState<"categories"|"children"|"form">(slug ? "form" : "categories");
+  const [parent, browse] = useState<Category>();
+  const [query, search] = useState("");
+  const feed = useQuery({
+    queryKey:["home",""], enabled:screen==="categories", staleTime:120000,
+    queryFn:()=>api<{latest:Listing[],popular:Listing[],recommended:Listing[]}>("/api/home")
+  });
+  const samples = [...(feed.data?.latest||[]), ...(feed.data?.popular||[]), ...(feed.data?.recommended||[])];
   const [images, setImages] = useState<DraftImage[]>([]);
   const [videoUrl, setVideoUrl] = useState("");
   const [title, setTitle] = useState("");
@@ -42,9 +49,10 @@ function ListingEditor({ initialId }: { initialId: string }) {
   const [brand, setBrand] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState("");
-  const [cityId, setCityId] = useState("");
-  const [districtId, setDistrictId] = useState("");
   const { user } = useAuth();
+  const [cityId, setCityId] = useState(user?.cityId || "");
+  const [districtId, setDistrictId] = useState("");
+
   const [phone, setPhone] = useState(user?.phone || "");
   const [manual, setManual] = useState(false);
   const [specs, setSpecs] = useState<Spec>({});
@@ -130,6 +138,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
     setVideoUrl(d.videoUrl);
     setCondition(d.condition);
     setImages(d.images.map((img, i) => ({ ...img, localId: String(i) })));
+    if(d.categoryId) show("form");
     setHydrated(true);
   }, [record, hydrated]);
   const formRef = useRef<HTMLFormElement>(null);
@@ -190,7 +199,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
   }, [ready]);
   useLayoutEffect(() => {
     content.current?.scrollTo(0, 0);
-  }, [step]);
+  }, [screen]);
   function closeEditor() {
     if (!busy && !uploads) navigate(slug || draftId ? "/hesab" : "/", { replace: true });
   }
@@ -277,7 +286,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
     if (uploads || busy) return push("Yükləmə tamamlanana qədər gözləyin");
     if (!images.length) {
       push("Ən azı bir şəkil əlavə edin");
-      setStep(1);
+
       return;
     }
     const cover = images.findIndex((image) => image.isCover);
@@ -339,27 +348,26 @@ function ListingEditor({ initialId }: { initialId: string }) {
   if (!hydrated) return saved.isLoading || record ? <FullSpinner /> : missing("Qaralama tapılmadı.");
   if (slug && (existing.isLoading || (existing.data && !listingId))) return <FullSpinner />;
   if (slug && !listingId) return missing("Elan tapılmadı.");
-  const steps = ["Məhsul", "Elan", "Əlaqə", "Önizləmə"];
-  const cover = images.find((i) => i.isCover) || images[0];
   function choose(id: string, sub = "") {
     if (categoryId === id && subcategoryId === sub) return;
     setCategoryId(id);
     setSubcategoryId(sub);
     setBrand("");
-    setSpecs({});
+    setSpecs(specs.Çatdırılma ? {Çatdırılma:"Bəli"} : {});
     if (!manual) setTitle("");
   }
   function change(b: string, s: Spec) {
     setBrand(b);
-    setSpecs(s);
+    setSpecs(specs.Çatdırılma ? {...s,Çatdırılma:"Bəli"} : s);
     if (phoneMode)
       setSubcategoryId(
         category?.children?.find((c) => c.slug === (b === "Apple" ? "iphone" : b.toLowerCase()))?.id || "",
       );
     if (!manual) setTitle(suggested(b, s));
   }
-  function advance() {
-    if (step === 0) {
+  function publish(e:FormEvent) {
+    e.preventDefault();
+    if(screen!=="form") return;
       if (!category) return push("Kateqoriya seçin");
       if (!config.data) return push("Xüsusiyyətlər yüklənir");
       if (config.data.brands.length && (!brand || !specs.Model)) return push("Marka və model seçin");
@@ -371,159 +379,108 @@ function ListingEditor({ initialId }: { initialId: string }) {
           (specs[f.label] && f.options.length && !f.options.includes(specs[f.label])),
       );
       if (missing) return push(missing.label + " seçimini yoxlayın");
-    }
-    if (step === 1) {
       if (!images.length) return push("Ən azı bir şəkil əlavə edin");
       if (title.trim().length < 5 || description.trim().length < 20)
         return push("Başlıq ən azı 5, açıqlama 20 simvol olmalıdır");
       if (!price || Number(price) < 0 || Number(price) > 10000000) return push("Qiyməti yoxlayın");
-    }
-    if (step === 2) {
       if (!city || (city.districts?.length && !districtId)) return push("Şəhər və rayon seçin");
       if (!/^(?:994|0)?[0-9]{9}$/.test(phone.replace(/[^0-9]/g, ""))) return push("Telefon nömrəsini yoxlayın");
-    }
-    setStep(step + 1);
+
+    void submit(e);
   }
-  const back = (to: number) => {
-    setStep(to);
-  };
-  const phoneCategory = categories.data?.items.find((c) => c.slug === "telefon");
+  const all=categories.data?.items || [];
+  function children(c:Category){
+    const links=c.slug==="elektronika" ? all.filter(x=>["komputer","telefon"].includes(x.slug)) : [];
+    return [...links,...(c.children||[]).filter(x=>!links.some(y=>y.slug===x.slug))];
+  }
+  function open(c:Category){
+    if(children(c).length && c.slug!=="telefon"){
+      browse(c);
+      show("children");
+    } else select(c);
+  }
+  function select(c:Category, sub?:Category){
+    choose(c.id,sub?.id);
+    search("");
+    show("form");
+  }
+  function back(){
+    if(screen==="children") show("categories");
+    else if(screen==="categories" && category) show("form");
+    else closeEditor();
+  }
+  function clear(){
+    if(!window.confirm("Formadakı məlumatlar təmizlənsin? Saxlanmış qaralama silinməyəcək.")) return;
+    setTitle("");setManual(false);setDescription("");setPrice("");setCondition("GOOD");
+    setCategoryId("");setSubcategoryId("");setSpecs({});setBrand("");setImages([]);setVideoUrl("");
+    setCityId(user?.cityId||"");setDistrictId("");setPhone(user?.phone||"");setDraftId("");
+    search("");show("categories");
+  }
+  function thumb(c:Category){
+    const Icon=categoryIcon(c.icon);
+    const image=samples.find(x=>x.category?.id===c.id && x.images?.length)?.images?.[0];
+    const src=c.imageUrl || image?.thumbnailUrl || image?.url;
+    return <span className="cat-photo"><Icon size={23}/>{src && <img src={src} alt="" loading="lazy" onError={e=>e.currentTarget.hidden=true}/>}</span>
+  }
+  const heading=screen==="children"?parent?.name:slug?"Elanı redaktə et":"Yeni elan";
+  const matches=all.filter(c=>[c.name,...children(c).map(x=>x.name)].join(" ").toLocaleLowerCase("az").includes(query.trim().toLocaleLowerCase("az")));
   return (
-    <form
-      ref={formRef}
-      className="ad-editor"
-      onSubmit={(e) => {
-        if (step === 3) void submit(e);
-        else {
-          e.preventDefault();
-          advance();
-        }
-      }}
-    >
-      <Seo title={listingId ? "Elanı redaktə et" : "Elan yerləşdir"} />
+    <form ref={formRef} className="ad-editor listing-sheet" onSubmit={publish}>
+      <Seo title={heading||"Yeni elan"}/>
       <header className="editor-head">
-        <div className="editor-row">
-          <button
-            type="button"
-            className="editor-icon"
-            aria-label="Əvvəlki addım"
-            disabled={busy || !!uploads}
-            onClick={() => (step ? back(step - 1) : closeEditor())}
-          >
-            <ArrowLeft size={21} />
-          </button>
-          <h1 className="flex-1 text-base font-extrabold sm:text-xl">
-            {listingId ? "Elanı redaktə et" : "Elan yerləşdir"}
-          </h1>
-          {!slug && (
-            <button
-              type="button"
-              className="editor-icon editor-save"
-              aria-label={draftId ? "Qaralamanı yenilə" : "Qaralama saxla"}
-              disabled={busy || !!uploads || !dirty}
-              onClick={() => saveDraft()}
-            >
-              {draftId && !dirty ? <Check size={19} /> : <Bookmark size={19} />}
-              <span className="hidden sm:inline">
-                {draftId && !dirty ? "Saxlanıldı" : draftId ? "Qaralamanı yenilə" : "Qaralama saxla"}
-              </span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="editor-icon"
-            aria-label="Bağla"
-            disabled={busy || !!uploads}
-            onClick={closeEditor}
-          >
-            <X size={21} />
-          </button>
+        <div className="sheet-bar">
+          <button type="button" aria-label="Geri" onClick={back} disabled={busy||!!uploads}><ArrowLeft size={22}/></button>
+          <h1>{heading}</h1>
+          {screen==="form"&&!slug && <button type="button" onClick={clear} disabled={busy||!!uploads}>Sil</button>}
         </div>
-        <nav className="editor-steps" aria-label="Elanın addımları">
-          {steps.map((name, i) => (
-            <button
-              type="button"
-              key={name}
-              disabled={i >= step || busy || !!uploads}
-              aria-current={step === i ? "step" : undefined}
-              onClick={() => back(i)}
-              data-done={i < step}
-            >
-              <span>{i < step ? <Check size={13} /> : i + 1}</span>
-              {name}
-            </button>
-          ))}
-          <div className="editor-track">
-            <div style={{ width: (step + 1) * 25 + "%" }} />
-          </div>
-        </nav>
+        {screen==="categories" && <label className="cat-search"><Search size={19}/><input type="search" aria-label="Kateqoriya axtar" placeholder="Kateqoriya axtar" value={query} onChange={e=>search(e.target.value)}/></label>}
       </header>
       <div className="editor-scroll" ref={content}>
-        <main className="editor-inner">
-          <section key={step} className="editor-panel card min-w-0 space-y-5 p-4 sm:p-7">
-            {step === 0 && (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xl font-bold">{category ? "Məhsul haqqında" : "Nə satırsınız?"}</h2>
-                  {category && (
-                    <button type="button" className="text-sm font-bold text-brand-700" onClick={() => choose("")}>
-                      Dəyiş
-                    </button>
-                  )}
-                </div>
-                {!category ? (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {categories.data?.items.map((c) => {
-                      const Icon = categoryIcon(c.icon);
-                      return (
-                        <button
-                          type="button"
-                          className="group flex flex-col items-start gap-3 rounded-2xl border border-black/10 p-3 text-left transition hover:border-brand-700 hover:bg-brand-50 sm:p-4"
-                          key={c.id}
-                          onClick={() => choose(c.id)}
-                        >
-                          <span className="rounded-xl bg-brand-50 p-2 text-brand-700">
-                            <Icon size={24} />
-                          </span>
-                          <span className="text-sm font-semibold">{c.name}</span>
-                        </button>
-                      );
-                    })}
-                    {categories.isLoading && <p>Yüklənir…</p>}
-                    {categories.isError && (
-                      <button type="button" onClick={() => categories.refetch()}>
-                        Yenidən cəhd et
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-3 rounded-2xl bg-paper p-4 text-sm font-bold">
-                      <Package size={20} className="shrink-0 text-brand-700" />
-                      {phoneMode
-                        ? "Elektronika › Telefonlar › Mobil telefonlar"
-                        : category.name + (child ? " › " + child.name : "")}
-                    </div>
-                    {!phoneMode && !!category.children?.length && (
-                      <div className="flex flex-wrap gap-2">
-                        {category.slug === "elektronika" && phoneCategory && (
-                          <button type="button" className="spec-choice" onClick={() => choose(phoneCategory.id)}>
-                            Mobil telefonlar
-                          </button>
-                        )}
-                        {category.children.map((c) => (
-                          <button
-                            type="button"
-                            className="spec-choice"
-                            aria-pressed={c.id === subcategoryId}
-                            key={c.id}
-                            onClick={() => choose(category.id, c.id)}
-                          >
-                            {c.name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+        <main className="sheet-main" key={screen}>
+        {screen==="categories" ? <section>
+          {categories.isLoading ? <p>Yüklənir…</p>:categories.isError ?
+            <button type="button" onClick={()=>categories.refetch()}>Yenidən cəhd et</button>:
+            !matches.length ? <p>Kateqoriya tapılmadı</p>:
+            matches.map(c=><button className="cat-line" type="button" key={c.id} onClick={()=>open(c)}>
+              {thumb(c)}<span>{c.name}<small>{children(c).map(x=>x.name).join(", ")}</small></span><ChevronRight size={17}/>
+            </button>)}
+        </section>:screen==="children" && parent ? <section>
+          {children(parent).map(c=><button type="button" className="cat-line" key={c.id}
+            onClick={()=>all.some(x=>x.id===c.id)?open(c):select(parent,c)}>
+            <span>{c.name}</span>{all.some(x=>x.id===c.id)?<ChevronRight size={18}/>:<i data-selected={c.id===subcategoryId}/>}
+          </button>)}
+        </section>:<>
+          <section>
+            <button type="button" className="cat-line" disabled={busy||!!uploads} onClick={()=>show("categories")}>
+              {category && thumb(category)}<span><small>Kateqoriya *</small>{child?.name||category?.name||"Seçin"}</span><ChevronRight size={20}/>
+            </button>
+          </section>
+          <section>
+            <button className="cat-line" type="button" role="switch" aria-checked={condition==="NEW"} onClick={()=>setCondition(condition==="NEW"?"GOOD":"NEW")}><span>Yeni?</span><b/></button>
+            {condition!=="NEW" && <>
+                  <Field label={t("Vəziyyət")}>
+                    <select
+                      className={inputClass}
+                      value={condition}
+                      onChange={(e) => setCondition(e.target.value as Condition)}
+                    >
+                      {Object.entries(conditionLabel).filter(([v])=>v!=="NEW").map(([v, k]) => (
+                        <option value={v} key={v}>
+                          {k}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+
+            </>}
+            <button className="cat-line" type="button" role="switch" aria-checked={!!specs.Çatdırılma} onClick={()=>{
+              const next={...specs};
+              if(next.Çatdırılma) delete next.Çatdırılma;
+              else next.Çatdırılma="Bəli";
+              setSpecs(next)
+            }}><span>Çatdırılma?</span><b/></button>
+          </section>
+          <section className="sheet-details">
                     {config.data ? (
                       <Attributes
                         config={config.data}
@@ -539,31 +496,10 @@ function ListingEditor({ initialId }: { initialId: string }) {
                     ) : (
                       <p>Yüklənir…</p>
                     )}
-                    {specs.Model && title && (
-                      <div className="rounded-2xl bg-brand-50 px-4 py-3 text-sm">
-                        <span className="text-xs text-mist">Elanın başlığı</span>
-                        <p className="font-semibold text-brand-800">{title}</p>
-                      </div>
-                    )}
-                    {phoneMode && (
-                      <p className="text-xs leading-5 text-mist">
-                        Modelə uyğun seçimlər göstərilir. Komplektasiya regiona görə dəyişə bilər. Modeliniz
-                        yoxdursa,{" "}
-                        <a className="underline" href="/destek" target="_blank" rel="noreferrer">
-                          dəstəyə yazın
-                        </a>
-                        .
-                      </p>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-            {step === 1 && (
-              <>
-                <h2 className="text-xl font-bold">Şəkillər və elan məlumatı</h2>
+          </section>
+          <section className="sheet-media">
                 <div
-                  className="rounded-3xl border-2 border-dashed border-brand-100 bg-brand-50 px-4 py-10 text-center"
+                  className="photo-box"
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={(event) => {
                     event.preventDefault();
@@ -571,12 +507,10 @@ function ListingEditor({ initialId }: { initialId: string }) {
                   }}
                 >
                   <Camera className="mx-auto mb-2 text-brand-700" size={32} />
-                  <p className="font-semibold">Şəkilləri buraya atın</p>
-                  <p className="text-sm text-mist">JPG, PNG və ya WEBP. Ən çox 10 şəkil, hər biri 8 MB.</p>
-                  <label className="mt-3 inline-block cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-semibold">
-                    Fayl seç
+                  <span>Foto əlavə et</span>
+                  <label>
                     <input
-                      className="hidden"
+                      aria-label="Foto əlavə et"
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       multiple
@@ -587,6 +521,8 @@ function ListingEditor({ initialId }: { initialId: string }) {
                     />
                   </label>
                 </div>
+
+                <small>JPG, PNG, WEBP · 10 şəkilədək · hər biri 8 MB-dək</small>
                 <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                   {images.map((image, index) => (
                     <div
@@ -601,6 +537,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
                       className="relative aspect-square overflow-hidden rounded-2xl bg-paper"
                     >
                       <img src={image.thumbnailUrl} alt="" className="h-full w-full object-cover" />
+                      {index>0 && <button type="button" className="absolute bottom-1 left-1 rounded-full bg-white p-2" aria-label="Şəkli sola çək" onClick={()=>reorder(index,index-1)}><ArrowLeft size={16}/></button>}
                       <button
                         type="button"
                         aria-label="Örtük şəkli et"
@@ -622,6 +559,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
                     </div>
                   ))}
                 </div>
+                <details><summary>Video əlavə et</summary>
                 <label className="block text-sm">
                   Video (istəyə bağlı, MP4/WEBM, {import.meta.env.VITE_HTTP_CHAT === "true" ? 4 : 30} MB)
                   <input
@@ -636,21 +574,9 @@ function ListingEditor({ initialId }: { initialId: string }) {
                     Videonu sil
                   </button>
                 ) : null}
-
-                <Field label="Elanın başlığı">
-                  <input
-                    required
-                    minLength={5}
-                    maxLength={120}
-                    className={inputClass}
-                    value={title}
-                    onChange={(e) => {
-                      setManual(!!e.target.value);
-                      setTitle(e.target.value);
-                    }}
-                  />
-                </Field>
-                <div className="grid gap-3 sm:grid-cols-2">
+                </details>
+          </section>
+          <section>
                   <Field label="Qiymət (₼)">
                     <input
                       className={inputClass}
@@ -664,38 +590,6 @@ function ListingEditor({ initialId }: { initialId: string }) {
                       onChange={(e) => setPrice(e.target.value)}
                     />
                   </Field>
-                  <Field label={t("Vəziyyət")}>
-                    <select
-                      className={inputClass}
-                      value={condition}
-                      onChange={(e) => setCondition(e.target.value as Condition)}
-                    >
-                      {Object.entries(conditionLabel).map(([v, k]) => (
-                        <option value={v} key={v}>
-                          {k}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
-                <Field label="Açıqlama">
-                  <textarea
-                    className={inputClass}
-                    rows={5}
-                    minLength={20}
-                    maxLength={5000}
-                    required
-                    placeholder="İstifadə müddəti, komplektasiya və qüsurlar barədə yazın…"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                  />
-                </Field>
-                <p className="text-right text-xs text-mist">{description.length} / 5000 · minimum 20</p>
-              </>
-            )}
-            {step === 2 && (
-              <>
-                <h2 className="text-xl font-bold">Ünvan və əlaqə</h2>
                 <Field label={t("Şəhər")}>
                   <select
                     className={inputClass}
@@ -714,6 +608,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
                     ))}
                   </select>
                 </Field>
+                {!!city?.districts?.length && (
                 <Field label="Rayon">
                   <select
                     className={inputClass}
@@ -729,6 +624,40 @@ function ListingEditor({ initialId }: { initialId: string }) {
                     ))}
                   </select>
                 </Field>
+                )}
+          </section>
+          <section>
+                <Field label="Elanın başlığı">
+                  <input
+                    required
+                    minLength={5}
+                    maxLength={120}
+                    className={inputClass}
+                    value={title}
+                    onChange={(e) => {
+                      setManual(!!e.target.value);
+                      setTitle(e.target.value);
+                    }}
+                  />
+                </Field>
+                <Field label="Açıqlama">
+                  <textarea
+                    className={inputClass}
+                    rows={5}
+                    minLength={20}
+                    maxLength={5000}
+                    required
+                    placeholder="İstifadə müddəti, komplektasiya və qüsurlar barədə yazın…"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                </Field>
+                <p className="text-right text-xs text-mist">{description.length} / 5000 · minimum 20</p>
+
+          </section>
+          <section>
+            <div className="contact-line"><small>Adınız</small>{user?.firstName} {user?.lastName}</div>
+            {user?.email && <div className="contact-line"><small>E-mail</small>{user.email}</div>}
                 <Field label={t("Telefon")}>
                   <input
                     className={inputClass}
@@ -738,80 +667,15 @@ function ListingEditor({ initialId }: { initialId: string }) {
                     required
                   />
                 </Field>
-              </>
-            )}
-            {step === 3 && (
-              <>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold">Elanın önizləməsi</h2>
-                  <button type="button" className="text-sm font-semibold text-brand-700" onClick={() => back(1)}>
-                    Redaktə et
-                  </button>
-                </div>
-                <img
-                  className="max-h-96 w-full rounded-2xl bg-paper object-contain"
-                  src={cover?.url}
-                  alt={title}
-                />
-                <div className="flex flex-wrap gap-2">
-                  {images.map((i) => (
-                    <img className="h-14 w-14 rounded-lg object-cover" key={i.url} alt="" src={i.thumbnailUrl} />
-                  ))}
-                </div>
-                {videoUrl && <video controls src={videoUrl} className="max-h-60 w-full" />}
-                <div>
-                  <strong className="text-2xl text-brand-700">{price} ₼</strong>
-                  <h2 className="text-xl font-bold">{title}</h2>
-                  <p className="text-sm text-mist">
-                    {category?.name} · {conditionLabel[condition]} · {city?.name}{" "}
-                    {city?.districts?.find((d) => d.id === districtId)?.name} · {phone}
-                  </p>
-                </div>
-                <SpecTable values={{ ...(brand ? { Marka: brand } : {}), ...specs }} />
-                <p className="whitespace-pre-wrap">{description}</p>
-              </>
-            )}
+
           </section>
-          <aside className="card sticky top-0 hidden space-y-4 p-5 lg:block">
-            <h2 className="text-sm font-semibold text-mist">Elan kartı</h2>
-            {cover ? (
-              <img className="aspect-[4/3] w-full rounded-2xl object-cover" src={cover.thumbnailUrl} alt="" />
-            ) : (
-              <div className="grid aspect-[4/3] place-items-center rounded-2xl bg-paper text-brand-700/50">
-                <Camera size={42} strokeWidth={1.4} />
-              </div>
-            )}
-            <div>
-              <strong className="text-xl">{price ? price + " ₼" : "— ₼"}</strong>
-              <p className="font-semibold">
-                {title || [brand, specs.Model].filter(Boolean).join(" ") || category?.name || "Elanın başlığı"}
-              </p>
-            </div>
-            <SpecTable values={specs} />
-            <p className="text-xs text-mist">Məlumatları daxil etdikcə kart yenilənir.</p>
-          </aside>
+          <section className="sheet-submit">
+            <Button type="submit" disabled={busy||!!uploads||!config.data}>{busy?"Saxlanılır…":uploads?"Yüklənir…":slug?"Dəyişiklikləri saxla":"Elan əlavə et"}</Button>
+            {!slug && <button type="button" disabled={busy||!!uploads} onClick={()=>saveDraft()}>{draftId&&!dirty?<Check size={17}/>:<Bookmark size={17}/>} {draftId&&!dirty?"Qaralama saxlanıldı":"Qaralama kimi saxla"}</button>}
+          </section>
+        </>}
         </main>
       </div>
-      <footer className="editor-actions">
-        <div className="editor-row">
-          <button
-            type="button"
-            className="editor-prev"
-            disabled={busy || !!uploads}
-            onClick={() => (step ? back(step - 1) : closeEditor())}
-          >
-            <ArrowLeft size={17} /> Geri
-          </button>
-          <Button
-            type="submit"
-            className="editor-next"
-            disabled={busy || !!uploads || (!step && (!category || !config.data))}
-          >
-            {busy ? "Saxlanılır…" : uploads ? "Yüklənir…" : step === 3 ? "Elanı yayımla" : "Davam et"}
-            {step < 3 && <ArrowRight size={18} />}
-          </Button>
-        </div>
-      </footer>
       <dialog
         ref={prompt}
         className="editor-exit"

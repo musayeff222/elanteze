@@ -400,7 +400,7 @@ export async function validateSpecs(
   if (model?.pairs.length && !model.pairs.some(([s, r]) => s === values["Yaddaş"] && r === values.RAM))
     throw new HttpError(400, "RAM və yaddaş uyğun deyil");
   if (
-    Object.keys(values).some((k) => !(k === "Model" && config.brands.length) && !fields.some((f) => f.label === k))
+    Object.keys(values).some((k) => !(k === "Çatdırılma" && values[k] === "Bəli") && !(k === "Model" && config.brands.length) && !fields.some((f) => f.label === k))
   )
     throw new HttpError(400, "Uyğunsuz xüsusiyyət");
   return values;
