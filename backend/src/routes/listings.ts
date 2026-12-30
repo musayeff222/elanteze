@@ -27,7 +27,7 @@ listingRouter.get(
       city: query.city,
       district: query.district,
       condition: query.condition as ItemCondition | undefined,
-      brand: query.brand,
+      brand: query.brand,specs:query.specs?JSON.parse(query.specs):undefined,
       minPrice: query.minPrice !== undefined ? Number(query.minPrice) : undefined,
       maxPrice: query.maxPrice !== undefined ? Number(query.maxPrice) : undefined,
       date: query.date,

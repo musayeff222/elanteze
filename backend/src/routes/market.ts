@@ -178,6 +178,7 @@ export const draft = z.object({
   price: small,
   condition: z.enum(["GOOD", "NEW", "LIKE_NEW", "FAIR", "FOR_PARTS"]),
   brand: small,
+  specs:z.record(z.string().max(65),z.string().max(65)).optional(),
   phone: small,
   categoryId: small,
   subcategoryId: small,

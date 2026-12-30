@@ -8,7 +8,8 @@ import { asyncHandler } from "../middleware/asyncHandler";
 
 const text=z.string().trim().min(1).max(140).optional();
 const price=z.string().regex(/^\d{1,10}(\.\d{1,2})?$/).optional();
-const filters=z.object({
+import {filter} from "../services/attributes";
+const filters=z.object({specs:filter.optional(),
   q:text,kateqoriya:text,alt:text,seher:text,rayon:text,brend:text,min:price,max:price,
   veziyyet:z.enum(["NEW","LIKE_NEW","GOOD","FAIR","FOR_PARTS"]).optional(),
   tarix:z.enum(["bu-gun","hefte","ay"]).optional(),sirala:text,

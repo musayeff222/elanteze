@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import {attrs,filter} from "./services/attributes";
 const phone = z.string().min(9, "Telefon nömrəsi düzgün deyil");
 const password = z
   .string()
@@ -69,6 +70,7 @@ export const listingBody = z.object({
   description: z.string().trim().min(20, "Açıqlama ən azı 20 simvol olmalıdır").max(5000),
   price: z.number().min(0, "Qiymət mənfi ola bilməz").max(10000000),
   condition: z.enum(["NEW", "LIKE_NEW", "GOOD", "FAIR", "FOR_PARTS"]),
+  specs:attrs.optional(),
   brand: z.string().trim().max(80).optional().nullable(),
   phone,
   categoryId: z.string().uuid("Kateqoriya seçin"),
@@ -98,6 +100,7 @@ export const listingQuerySchema = z.object({
     city: z.string().optional(),
     district: z.string().optional(),
     condition: z.enum(["NEW", "LIKE_NEW", "GOOD", "FAIR", "FOR_PARTS"]).optional(),
+    specs:filter.optional(),
     brand: z.string().optional(),
     minPrice: z.coerce.number().optional(),
     maxPrice: z.coerce.number().optional(),

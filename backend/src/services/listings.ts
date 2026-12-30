@@ -1,3 +1,4 @@
+import {validateSpecs} from "./attributes";
 import {monthStart} from "./market";
 import { screen } from "./screen";
 import { ItemCondition, ListingStatus, Prisma } from "@prisma/client";
@@ -108,6 +109,7 @@ export async function createListing(
     description: string;
     price: number;
     condition: ItemCondition;
+    specs?: Record<string,string>;
     brand?: string | null;
     phone: string;
     categoryId: string;
@@ -122,6 +124,7 @@ export async function createListing(
   const videos = input.videos || [];
   assertUploads(images, videos);
   const taxonomy = await resolveTaxonomy(input);
+  const specs=await validateSpecs(taxonomy.category.slug,taxonomy.subcategory?.slug,input.brand,input.specs||{});
   const settings = await getSettings();
 
   const coverIndex = Math.max(
@@ -139,7 +142,7 @@ export async function createListing(
     throw new HttpError(409,"Aylıq mağaza elan limiti dolub");
   const created = await tx.listing.create({
     data: {
-      title: sanitizeText(input.title),
+      specs,title: sanitizeText(input.title),
       slug: `tmp-${cryptoRandom()}`,
       description: sanitizeText(input.description),
       price: input.price,
@@ -169,7 +172,7 @@ export async function createListing(
   const searchText = buildSearchText([
     created.title,
     input.description,
-    input.brand,
+    input.brand,...Object.values(specs),
     taxonomy.category.name,
     taxonomy.subcategory?.name,
     taxonomy.city.name,
@@ -205,6 +208,7 @@ export async function queryListings(params: {
   city?: string;
   district?: string;
   condition?: ItemCondition;
+  specs?:Record<string,string>;
   brand?: string;
   minPrice?: number;
   maxPrice?: number;
@@ -225,6 +229,7 @@ export async function queryListings(params: {
   };
   if (params.sellerId) where.userId = params.sellerId;
   if (params.featured) where.AND = [{OR:[{isFeatured:true},{promotion:{in:["VIP","PREMIUM"]},promotionUntil:{gt:new Date()}}]}];
+  if (params.specs) where.AND=[...(Array.isArray(where.AND)?where.AND:[]),...Object.entries(params.specs).map(([key,value])=>({specs:{path:[key],equals:value}}))];
   if (params.condition) where.condition = params.condition;
   if (params.brand) where.brand = { contains: params.brand, mode: "insensitive" };
   if (params.minPrice !== undefined || params.maxPrice !== undefined) {
@@ -309,6 +314,7 @@ export async function updateListing(
     description: string;
     price: number;
     condition: ItemCondition;
+    specs: Record<string,string>;
     brand: string | null;
     phone: string;
     categoryId: string;
@@ -338,7 +344,11 @@ export async function updateListing(
 
   const resubmit = !isStaff && ["ACTIVE", "REJECTED", "EXPIRED"].includes(existing.status);
 
+  const specs=input.specs??existing.specs as Record<string,string>;
+  if (input.specs||input.brand!==undefined||nextCategory!==existing.categoryId||nextSub!==existing.subcategoryId)
+    await validateSpecs(taxonomy.category.slug,taxonomy.subcategory?.slug,input.brand===undefined?existing.brand:input.brand,specs);
   const data: Prisma.ListingUpdateInput = {
+    specs,
     category: { connect: { id: taxonomy.category.id } },
     subcategory: taxonomy.subcategory ? { connect: { id: taxonomy.subcategory.id } } : { disconnect: true },
     city: { connect: { id: taxonomy.city.id } },
@@ -364,7 +374,7 @@ export async function updateListing(
   data.searchText = buildSearchText([
     title,
     description,
-    input.brand === undefined ? existing.brand : input.brand,
+    input.brand === undefined ? existing.brand : input.brand,...Object.values(specs),
     taxonomy.category.name,
     taxonomy.subcategory?.name,
     taxonomy.city.name,

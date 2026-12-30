@@ -1,4 +1,4 @@
-import { Baby, Car, Dumbbell, Home, Laptop, LayoutGrid, LucideIcon, Shirt, Smartphone, Sofa, Tv, Wrench } from "lucide-react";
+import { Watch,Baby, Car, Dumbbell, Home, Laptop, LayoutGrid, LucideIcon, Shirt, Smartphone, Sofa, Tv, Wrench } from "lucide-react";
 import { Condition, ListingStatus } from "./types";
 
 export const conditionLabel: Record<Condition, string> = {
@@ -43,7 +43,7 @@ export const dateOptions = [
   { value: "ay", label: "Son 30 gün" },
 ];
 
-const icons: Record<string, LucideIcon> = {
+const icons: Record<string, LucideIcon> = {Watch,
   Smartphone,
   Tv,
   Car,
@@ -67,3 +67,4 @@ export const roleLabel: Record<string, string> = {
   ADMIN: "Admin",
   SUPER_ADMIN: "Baş admin",
 };
+

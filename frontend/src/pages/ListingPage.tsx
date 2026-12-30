@@ -1,3 +1,4 @@
+import {SpecTable} from "../components/Attributes";
 import {Storefront,BlockButton,Details} from "./Market";
 import { StoreFollow } from "../components/StoreFollow";
 import { t } from "../i18n";
@@ -159,7 +160,7 @@ export function ListingPage() {
         </div>
         <div className="card space-y-3 p-5">
           <div className="text-3xl font-extrabold text-brand-800">{formatPrice(listing.price)}</div>
-          <h1 className="text-2xl font-bold">{listing.title}</h1>
+          <h1 className="text-2xl font-bold">{listing.title}</h1><SpecTable values={listing.specs||{}}/>
           <div className="flex flex-wrap gap-3 text-sm text-mist">
             <span className="inline-flex items-center gap-1"><MapPin size={14} /> {listing.city?.name}{listing.district ? `, ${listing.district.name}` : ""}</span>
             <span>{formatDate(listing.createdAt)}</span>

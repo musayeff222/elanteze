@@ -1,3 +1,4 @@
+import {CatalogEditor} from "./CatalogEditor";
 import {Plan,Access} from "../pages/Market";
 import { ThemeSwitch } from "../components/MarketTools";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
@@ -418,6 +419,7 @@ export function AdminCategoriesPage() {
   return (
     <AdminOnly>
       <PageTitle title="Kateqoriyalar" />
+      <CatalogEditor categories={query.data?.items||[]}/>
       <form onSubmit={create} className="mb-4 grid gap-2 rounded-2xl border border-black/5 bg-white p-4 md:grid-cols-4">
         <input className="rounded-2xl border px-3 py-2 text-sm" value={name} onChange={(event) => setName(event.target.value)} placeholder="Ad" required />
         <select className="rounded-2xl border px-3 py-2 text-sm" value={parentId} onChange={(event) => setParentId(event.target.value)}>

@@ -454,6 +454,31 @@ it("same uploaded image is recognized, even after another upload",async()=>{
  expect(prints.length).toBe(2);
  expect(prints[0].digest).toBe(prints[1].digest);
 });
+it("validates manufacturer pairs, rejects incorrect brand and saves listing filters",async()=>{
+ const cat=await prisma.category.upsert({where:{slug:"telefon"},create:{name:"Telefon",slug:"telefon"},update:{}});
+ const apiPath="/api/attributes/telefon";
+ const cfg=(await request(app).get(apiPath)).body;
+ expect(cfg.models.length).toBeGreaterThan(40);
+ expect((await buyerAgent.put(apiPath).send(cfg)).status).toBe(403);
+ expect((await adminAgent.put(apiPath).send(cfg)).status).toBe(200);
+ const props={Model:"Galaxy A10","Rəng":"Black","Buraxılış ili":"2019","Yaddaş":"32 GB",RAM:"2 GB",SIM:"Dual SIM"};
+ const path="/api/listings/"+listingId;
+ const change={categoryId:cat.id,subcategoryId:null,brand:"Samsung",specs:props};
+ expect((await buyerAgent.patch(path).send({...change,brand:"Apple"})).status).toBe(400);
+ expect((await buyerAgent.patch(path).send({...change,specs:{...props,"Yaddaş":"128 GB"}})).status).toBe(400);
+ expect((await buyerAgent.patch(path).send({...change,brand:"Xiaomi",specs:{Model:"Redmi Note 13","Yaddaş":"256 GB",RAM:"6 GB","Rəng":"Ice Blue",SIM:"Dual SIM (Hybrid)"}})).status).toBe(400);
+ expect((await buyerAgent.patch(path).send(change)).status).toBe(200);
+ const filtered={Model:"Galaxy A10","Yaddaş":"32 GB"};
+ expect((await adminAgent.post("/api/searches").send({specs:JSON.stringify(filtered),kateqoriya:"telefon"})).status).toBe(201);
+ await prisma.listing.update({where:{id:listingId},data:{status:"ACTIVE"}});
+ const result=await request(app).get("/api/listings").query({specs:JSON.stringify(filtered)});
+ expect(result.body.items.find((x:{id:string})=>x.id===listingId).specs).toEqual(props);
+ expect((await request(app).get("/api/listings").query({specs:JSON.stringify({...filtered,"Yaddaş":"64 GB"})})).body.items.some((x:{id:string})=>x.id===listingId)).toBe(false);
+ expect((await request(app).get("/api/listings").query({specs:"{"})).status).toBe(400);
+ const copy=await buyerAgent.post(market+"/copy/"+listingId);
+ expect((await prisma.draft.findUniqueOrThrow({where:{id:copy.body.id}})).data).toMatchObject({specs:props});
+});
+
 it("session rotation and immediate logout across devices",async()=>{
  const tokens=await buyerAgent.get(market+"/devices");
  expect(tokens.body.sessions.some((s:{current:boolean})=>s.current)).toBe(true);

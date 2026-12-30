@@ -27,7 +27,7 @@ export function SaveSearch({params,category}:{params:URLSearchParams;category:st
   const navigate=useNavigate();
   const client=useQueryClient();
   const filters:Record<string,string>={};
-  for(const key of ["q","alt","seher","rayon","veziyyet","brend","min","max","tarix","sirala"]){
+  for(const key of ["specs","q","alt","seher","rayon","veziyyet","brend","min","max","tarix","sirala"]){
     const value=params.get(key)?.trim();
     if(value) filters[key]=value;
   }
@@ -47,7 +47,10 @@ type Saved={id:string;query:string;enabled:boolean};
 function summary(query:string){
   const labels:Record<string,string>={min:"Min ₼",max:"Maks ₼",veziyyet:"Vəziyyət",sirala:"Sıra"};
   const parts:string[]=[];
-  new URLSearchParams(query).forEach((v,k)=>parts.push((labels[k]?labels[k]+" ":"")+v));
+  new URLSearchParams(query).forEach((v,k)=>{
+    if(k==="specs"){try{for(const [name,value] of Object.entries(JSON.parse(v)))parts.push(name+" "+value)}catch{}return}
+    parts.push((labels[k]?labels[k]+" ":"")+v);
+  });
   return parts.join(" · ");
 }
 export function SavedSearches(){
@@ -119,7 +122,7 @@ export function CompareTray(){
               <img alt="" className="mb-2 h-24 w-full rounded-xl object-cover" src={item.images?.[0]?.thumbnailUrl}/>
               <b className="line-clamp-2 h-10">{item.title}</b>
               <strong className="block py-2 text-brand-700">{formatPrice(item.price)}</strong>
-              {[["Vəziyyət",conditionLabel[item.condition]],["Brend",item.brand],["Şəhər",item.city?.name],["Kateqoriya",item.category?.name]].map(([k,v])=>
+              {[["Vəziyyət",conditionLabel[item.condition]],["Brend",item.brand],...Object.entries(item.specs||{}),["Şəhər",item.city?.name],["Kateqoriya",item.category?.name]].map(([k,v])=>
                 <div key={k} className="border-t py-1"><small className="block text-mist">{t(k!)}</small><span className="block truncate">{v||"—"}</span></div>)}
             </Link>:"Elan aktiv deyil"}
             <button className="block p-1 text-red-600" onClick={()=>{if(values.length===1)setOpen(false);update(values.filter(x=>x!==id))}}>{t("Sil")}</button>

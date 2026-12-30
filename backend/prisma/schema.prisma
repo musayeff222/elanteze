@@ -192,6 +192,7 @@ model Category {
 }
 
 model Listing {
+  specs Json @default("{}")
   selfHidden Boolean @default(false)
   calls Int @default(0)
   prices PublicPrice[]

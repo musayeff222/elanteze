@@ -204,3 +204,25 @@ catalogRouter.get(
 catalogRouter.get("/health", (_req, res) => {
   res.json({ status: "ok", name: "ALVER" });
 });
+
+import {schema,formFor} from "../services/attributes";
+import {requireRole} from "../middleware/auth";
+import {HttpError} from "../lib/errors";
+import {audit} from "../services/notify";
+
+catalogRouter.get("/attributes/:slug",asyncHandler(async(req,res)=>{
+ const slug=req.params.slug;
+ if(!await prisma.category.count({where:{slug}}))throw new HttpError(404,"Kateqoriya tapılmadı");
+ res.json(await formFor(slug));
+}));
+catalogRouter.put("/attributes/:slug",requireAuth,requireRole("ADMIN","SUPER_ADMIN"),asyncHandler(async(req,res)=>{
+ const slug=req.params.slug;
+ const category=await prisma.category.findUnique({where:{slug}});
+ if(!category)throw new HttpError(404,"Kateqoriya tapılmadı");
+ const config=schema.parse(req.body);
+ if(slug==="telefon"&&(!config.models.length||config.models.some(m=>!m.fields.some(f=>f.label==="Yaddaş"&&f.required&&f.options.length)||!m.fields.some(f=>f.label==="Rəng"&&f.required&&f.options.length))))throw new HttpError(400,"Telefonun yaddaş və rəng seçimlərini daxil edin");
+ const key="form:"+slug,value=JSON.stringify(config);
+ await prisma.siteSetting.upsert({where:{key},update:{value},create:{key,value}});
+ await audit({actorId:req.user!.id,action:"FORM_UPDATE",entity:"Category",entityId:category.id});
+ res.json(config);
+}));

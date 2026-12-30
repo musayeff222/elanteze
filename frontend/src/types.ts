@@ -66,6 +66,7 @@ export type Listing = {
   currency?: string;
   condition: Condition;
   status: ListingStatus;
+  specs?:Record<string,string>;
   brand?: string | null;
   phone?: string;
   phoneMasked?: string;

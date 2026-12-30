@@ -44,7 +44,7 @@ export function serializeListing(
     currency: listing.currency,
     condition: listing.condition,
     status: listing.status,
-    brand: listing.brand,
+    brand: listing.brand, specs:listing.specs,
     phone: options?.showPhone ? listing.phone : undefined,
     phoneMasked: maskPhone(listing.phone),
     viewCount: listing.viewCount,
