@@ -131,15 +131,19 @@ export async function createListing(
     0,
     images.findIndex((image) => image.isCover),
   );
-  const expiresAt = new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + (taxonomy.category.durationDays??config.listingTtlDays) * 24 * 60 * 60 * 1000);
   const user = await prisma.user.findUnique({ where: { id: userId } });
 
   const riskReason=await screen(userId,input.title,input.description,input.price,input.phone,undefined,images.map(i=>i.url));
   const status: ListingStatus = !riskReason && settings.autoApproveListings === "true" && (user?.emailVerified || user?.phoneVerified) ? "ACTIVE" : "PENDING";
   return prisma.$transaction(async tx=>{
-  const [account]=await tx.$queryRaw<{storeName:string|null;storeLimit:number|null}[]>`SELECT "storeName","storeLimit" FROM "User" WHERE id=${userId} FOR UPDATE`;
+  const [account]=await tx.$queryRaw<{storeName:string|null;storeLimit:number|null;monthlyLimit:number|null}[]>`SELECT "storeName","storeLimit","monthlyLimit" FROM "User" WHERE id=${userId} FOR UPDATE`;
   if(account?.storeName && account.storeLimit!==null && await tx.listing.count({where:{userId,createdAt:{gte:monthStart()}}})>=account.storeLimit)
     throw new HttpError(409,"Aylıq mağaza elan limiti dolub");
+  if(account.monthlyLimit!==null && await tx.listing.count({where:{userId,createdAt:{gte:monthStart()}}})>=account.monthlyLimit)
+    throw new HttpError(409,"Aylıq elan limiti dolub");
+  if(taxonomy.category.monthlyLimit!==null && await tx.listing.count({where:{userId,categoryId:taxonomy.category.id,createdAt:{gte:monthStart()}}})>=taxonomy.category.monthlyLimit)
+    throw new HttpError(409,"Kateqoriya üzrə aylıq limit dolub");
   const created = await tx.listing.create({
     data: {
       specs,title: sanitizeText(input.title),
@@ -364,7 +368,7 @@ export async function updateListing(
     data.status = "PENDING";
     data.requestedPromotion=null;
     data.rejectionReason = null;
-    if (existing.status !== "ACTIVE") data.expiresAt = new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000);
+    if (existing.status !== "ACTIVE") data.expiresAt = new Date(Date.now() + (taxonomy.category.durationDays??config.listingTtlDays) * 24 * 60 * 60 * 1000);
     data.expiryNotified = false;
   }
 
@@ -405,7 +409,13 @@ export async function updateListing(
         });
       }
     }
+    if(existing.categoryId!==nextCategory && taxonomy.category.monthlyLimit!==null){
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id=${existing.userId} FOR UPDATE`;
+      if(await tx.listing.count({where:{userId:existing.userId,categoryId:nextCategory,createdAt:{gte:monthStart()}}})>=taxonomy.category.monthlyLimit)
+        throw new HttpError(409,"Kateqoriya üzrə aylıq limit dolub");
+    }
     await tx.listing.update({ where: { id: listingId }, data });
+    await tx.auditLog.create({data:{actorId,entity:"Listing",entityId:listingId,action:"LISTING_EDIT",meta:{fields:Object.keys(input)}}});
   });
 
   const listing = await prisma.listing.findUniqueOrThrow({

@@ -1,3 +1,4 @@
+import {usePermissions} from "./People";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -18,6 +19,7 @@ type ListResponse = {
 };
 
 type DetailResponse = {
+  history?:{action:string;createdAt:string;actor?:{firstName:string;lastName:string}}[];
   listing: Listing;
   reports: { id: string; reason: string; details?: string | null; status: string; createdAt: string; reporter: { firstName: string; lastName: string } }[];
   counts: { reports: number; conversations: number; offers: number; favorites: number };
@@ -45,6 +47,7 @@ function tone(status: string) {
 
 export function AdminListingsPage() {
   const [params, setParams] = useSearchParams();
+  const access=usePermissions(),owner=params.get("owner")||"";
   const status = params.get("status") || "";
   const q = params.get("q") || "";
   const category = params.get("category") || "";
@@ -72,7 +75,7 @@ export function AdminListingsPage() {
 
   function apply(next: Record<string, string>) {
     const merged: Record<string, string> = {
-      status,
+      owner,status,
       q,
       category,
       city,
@@ -89,9 +92,10 @@ export function AdminListingsPage() {
   }
 
   const query = useQuery({
-    queryKey: ["admin-listings", status, q, category, city, sort, featured, risk, requests, page],
+    queryKey: ["admin-listings",owner, status, q, category, city, sort, featured, risk, requests, page],
     queryFn: () => {
       const search = new URLSearchParams();
+      if(owner) search.set("owner",owner);
       if (status) search.set("status", status);
       if (q) search.set("q", q);
       if (category) search.set("category", category);
@@ -173,6 +177,7 @@ export function AdminListingsPage() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold">Elanlar</h1>
+          {owner&&<button className="text-sm text-brand-700" onClick={()=>apply({owner:"",page:"1"})}>Satıcı filtrini sil ×</button>}
           <p className="text-sm text-mist">{query.data ? `${query.data.total} elan bu filtrdə` : "Moderasiya növbəsi"}</p>
         </div>
       </div>
@@ -223,7 +228,7 @@ export function AdminListingsPage() {
         <label><input type="checkbox" checked={requests} onChange={event=>apply({requests:event.target.checked?"1":"",page:"1"})}/> Tanıtım müraciətləri</label>
         <label><input type="checkbox" checked={featured} onChange={event=>apply({featured:event.target.checked?"1":"",page:"1"})}/> Yalnız irəli çəkilənlər</label>
       </div>
-      {selected.length ? (
+      {access?.canWrite && selected.length ? (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-white px-3 py-2">
           <span className="text-sm font-semibold">{selected.length} seçildi</span>
           <Small onClick={() => bulk("approve")}>Təsdiqlə</Small>
@@ -241,7 +246,7 @@ export function AdminListingsPage() {
         <div className="hidden grid-cols-[28px_1.6fr_0.7fr_0.8fr_0.7fr_0.5fr_88px] gap-2 border-b border-black/5 px-3 py-2 text-xs font-semibold uppercase text-mist md:grid">
           <input
             type="checkbox"
-            checked={allChecked}
+            disabled={!access?.canWrite} checked={allChecked}
             aria-label="Hamısını seç"
             onChange={(event) => setSelected(event.target.checked ? Array.from(new Set([...selected, ...pageIds])) : selected.filter((id) => !pageIds.includes(id)))}
           />
@@ -253,12 +258,13 @@ export function AdminListingsPage() {
           <span />
         </div>
         {query.isLoading ? <p className="p-6 text-sm text-mist">Yüklənir...</p> : null}
-        {!query.isLoading && !items.length ? <p className="p-6 text-sm text-mist">Bu filtrə uyğun elan yoxdur.</p> : null}
+        {query.isError&&<button className="p-4" onClick={()=>query.refetch()}>Yüklənmədi · Yenidən cəhd et</button>}
+        {!query.isError&&!query.isLoading && !items.length ? <p className="p-6 text-sm text-mist">Bu filtrə uyğun elan yoxdur.</p> : null}
         {items.map((listing) => (
           <div key={listing.id} className="grid gap-3 border-t border-black/5 px-3 py-3 md:grid-cols-[28px_1.6fr_0.7fr_0.8fr_0.7fr_0.5fr_88px] md:items-center">
             <input
               type="checkbox"
-              checked={selected.includes(listing.id)}
+              disabled={!access?.canWrite} checked={selected.includes(listing.id)}
               aria-label="Elanı seç"
               onChange={(event) => setSelected((prev) => event.target.checked ? [...prev, listing.id] : prev.filter((id) => id !== listing.id))}
             />
@@ -351,6 +357,7 @@ function ListingDrawer({
   onDelete: () => void;
 }) {
   const [days,setDays]=useState(7);
+  const access=usePermissions();
   const listing = data.listing;
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/40">
@@ -382,6 +389,7 @@ function ListingDrawer({
           <Meta label="Yer" value={[listing.city?.name, listing.district?.name].filter(Boolean).join(", ")} />
           <Meta label="Vəziyyət" value={conditionLabel[listing.condition]} />
           <Meta label="Marka" value={listing.brand || "—"} />
+          {Object.entries(listing.specs||{}).map(([label,value])=><Meta key={label} label={label} value={value}/>)}
           <Meta label="Telefon" value={listing.phone || "—"} />
           <Meta label="Baxış" value={String(listing.viewCount)} />
           <Meta label="Yaranıb" value={formatDate(listing.createdAt)} />
@@ -406,23 +414,27 @@ function ListingDrawer({
             ))}
           </div>
         ) : null}
+        <details className="mt-4 rounded-xl border p-3 text-sm"><summary className="cursor-pointer font-semibold">Moderasiya tarixçəsi</summary>
+          {data.history?.map((x,i)=><p key={i} className="border-t py-2">{x.action} · {x.actor?.firstName} {x.actor?.lastName} · {formatDate(x.createdAt)}</p>)}
+          {!data.history?.length&&<p>Əməliyyat yoxdur</p>}
+        </details>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Small onClick={() => onAct(listing.id, "approve")}>Təsdiqlə</Small>
+          {access?.canWrite&&<>{listing.status!=="ACTIVE"&&<Small onClick={() => onAct(listing.id, "approve")}>Təsdiqlə</Small>}
           <Small onClick={onReject}>Rədd et</Small>
           <Small onClick={() => onAct(listing.id, "hide")}>Gizlət</Small>
-          <Small onClick={() => onAct(listing.id, "restore")}>Bərpa</Small>
+          {listing.status!=="ACTIVE"&&<Small onClick={() => onAct(listing.id, "restore")}>Bərpa</Small>}
           <Small onClick={() => onAct(listing.id, "feature")}>{listing.isFeatured ? "İrəlini sil" : "İrəli çək"}</Small>
-          <div className="w-full rounded-xl bg-paper p-3 text-sm">
+          {access.admin&&<div className="w-full rounded-xl bg-paper p-3 text-sm">
             <strong>Tanıtım · {listing.promotion || "Paket yoxdur"}</strong>
             <p>Müraciət: {listing.requestedPromotion || "yoxdur"}</p>
             <label>Müddət (gün) <input type="number" className="w-16 border p-1" min={1} max={30} value={days} onChange={e=>setDays(Number(e.target.value))}/></label>
             <div className="mt-2 flex flex-wrap gap-2">{[["VIP","VIP"],["PREMIUM","Premium"],["BUMP","Yuxarı çək"],["CLEAR","Sil"],["DECLINE","İmtina"]].map(([plan,title])=>
               <Small key={plan} onClick={()=>onAct(listing.id,"promotion",{plan,days})}>{title}</Small>)}</div>
-          </div>
-          <Small onClick={() => onAct(listing.id, "sold")}>Satıldı</Small>
+          </div>}
+          <Small onClick={() => onAct(listing.id, "sold")}>Satıldı</Small></>}
           <Link to={`/elan/${listing.slug}`} className="rounded-full bg-[#f4f6f8] px-3 py-1.5 text-xs font-semibold">Saytda</Link>
-          <Link to={`/elan/${listing.slug}/redakte`} className="rounded-full bg-[#f4f6f8] px-3 py-1.5 text-xs font-semibold">Redaktə</Link>
-          <button type="button" className="rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={onDelete}>Sil</button>
+          {access?.canWrite&&<Link to={`/elan/${listing.slug}/redakte`} className="rounded-full bg-[#f4f6f8] px-3 py-1.5 text-xs font-semibold">Redaktə</Link>}
+          {access?.canWrite&&<button type="button" className="rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={onDelete}>Sil</button>}
         </div>
       </aside>
     </div>

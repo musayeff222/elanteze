@@ -195,6 +195,8 @@ describe("ALVER API", () => {
     expect((await adminAgent.put(follow)).status).toBe(404);
     expect((await adminAgent.get("/api/stores")).body.items).toEqual([]);
     await adminAgent.patch(adminPath).send({isBlocked:false,storeName:null});
+    expect((await buyerAgent.get("/api/auth/me")).status).toBe(401);
+    expect((await buyerAgent.post("/api/auth/login").send({email:userEmail,password})).status).toBe(200);
     expect((await adminAgent.put(follow)).status).toBe(404);
     expect(await prisma.storeFollow.count({where:{storeId:id}})).toBe(0);
   });
@@ -487,4 +489,88 @@ it("session rotation and immediate logout across devices",async()=>{
  const cookies=previous.headers["set-cookie"];
  expect((await buyerAgent.post(market+"/logout-all")).status).toBe(200);
  expect((await request(app).get(market+"/devices").set("Cookie",cookies)).status).toBe(401);
+});
+
+it("staff and members are separate and role changes invalidate sessions",async()=>{
+ const owner=request.agent(app);
+ const email="owner"+stamp+"@alver.test";
+ const data={firstName:"Test",lastName:"Owner",email,passwordHash:await hashPassword(password),role:"SUPER_ADMIN" as const,emailVerified:true,phone:"+994505111223"};
+ await prisma.user.create({data});
+ const member=await prisma.user.create({data:{...data,email:"member"+stamp+"@alver.test",role:"USER",phone:"+994505111224"}});
+ const client=request.agent(app);
+ expect((await owner.post("/api/auth/login").send({email,password})).status).toBe(200);
+ expect((await client.post("/api/auth/login").send({email:member.email,password})).status).toBe(200);
+ const path="/api/admin/staff", input={email:member.email,previous:"USER",role:"MODERATOR",reviewOnly:true};
+ expect((await adminAgent.get(path)).status).toBe(403);
+ expect((await adminAgent.post(path).send(input)).status).toBe(403);
+ expect((await owner.patch("/api/admin/users/"+member.id).send({role:"ADMIN"})).status).toBe(403);
+ expect((await owner.post(path).send({...input,email,previous:"SUPER_ADMIN"})).status).toBe(400);
+ expect((await owner.post(path).send(input)).status).toBe(200);
+ expect((await client.get("/api/auth/me")).status).toBe(401);
+ expect((await client.post("/api/auth/login").send({email:member.email,password})).status).toBe(200);
+ expect((await client.get("/api/admin/conversations")).status).toBe(403);
+ expect((await client.post("/api/admin/listings/"+listingId+"/approve")).status).toBe(403);
+ expect((await owner.get("/api/admin/users?role=ADMIN")).body.items.every((x:any)=>x.role==="USER")).toBe(true);
+ expect((await owner.get("/api/admin/users/"+member.id)).status).toBe(404);
+ expect((await owner.get(path)).body.items.some((x:any)=>x.id===member.id&&x.reviewOnly)).toBe(true);
+ expect((await owner.post(path).send({...input,role:"USER",previous:"MODERATOR"})).status).toBe(200);
+ expect((await owner.get("/api/admin/users/"+member.id)).status).toBe(200);
+});
+
+it("serializes demo balances and store requests, never charging real money",async()=>{
+ const old=process.env.STAGING_MODE;
+ const route="/api/market/panel";
+ const owner=request.agent(app),client=request.agent(app);
+ const email="member"+stamp+"@alver.test";
+ await owner.post("/api/auth/login").send({email:"owner"+stamp+"@alver.test",password}).expect(200);
+ await client.post("/api/auth/login").send({email,password}).expect(200);
+ try{
+ process.env.STAGING_MODE="false";
+ await client.post(route+"/request").send({kind:"CREDIT",amount:500}).expect(403);
+ process.env.STAGING_MODE="true";
+ await client.post(route+"/request").send({kind:"CREDIT",amount:500}).expect(200);
+ await client.post(route+"/request").send({kind:"CREDIT",amount:500}).expect(409);
+ const pending=(await owner.get(route+"/entries?pending=1")).body.items[0];
+ const decide=route+"/decision/"+pending.id;
+ await adminAgent.post(decide).send({approve:true}).expect(403);
+ const results=await Promise.all([1,2].map(()=>owner.post(decide).send({approve:true})));
+ expect(results.map(x=>x.status).sort()).toEqual([200,409]);
+ expect((await client.get(route+"/mine")).body.testCredit).toBe(500);
+ await owner.post(route+"/adjust").send({email,kind:"DEBIT",amount:501,description:"test",reference:crypto.randomUUID()}).expect(409);
+ await owner.post(route+"/adjust").send({email,kind:"BONUS",amount:75,description:"test",reference:crypto.randomUUID()}).expect(200);
+ const user=await prisma.user.findUniqueOrThrow({where:{email}});
+ const testAd=await prisma.listing.create({data:{userId:user.id,categoryId,cityId,title:"QA",slug:"test-"+stamp,description:"Example for wallet validation",price:10,phone:user.phone,status:"ACTIVE",condition:"GOOD",expiresAt:new Date(Date.now()+864000000),searchText:"qa"}});
+ const purchase={listingId:testAd.id,plan:"VIP",cost:500,reference:crypto.randomUUID()};
+ await client.post(route+"/buy").send({...purchase,cost:1}).expect(409);
+ await client.post(route+"/buy").send(purchase).expect(200);
+ await client.post(route+"/buy").send(purchase).expect(409);
+ const balance=(await client.get(route+"/mine")).body;
+ expect([balance.testCredit,balance.testBonus]).toEqual([75,0]);
+ await client.post(route+"/request").send({kind:"STORE",name:"Test mağazası"}).expect(200);
+ const store=(await adminAgent.get(route+"/entries?type=STORE&pending=1")).body.items[0];
+ await adminAgent.post(route+"/decision/"+store.id).send({approve:true}).expect(200);
+ expect((await client.get(route+"/mine")).body.storeName).toBe("Test mağazası");
+ }finally{if(old===undefined)delete process.env.STAGING_MODE;else process.env.STAGING_MODE=old}
+});
+
+it("staff notes, monthly limits and repeated approval preserve the original expiry",async()=>{
+ const user=await prisma.user.findUniqueOrThrow({where:{email:userEmail}});
+ const route="/api/admin/users/"+user.id;
+ await adminAgent.post(route+"/care").send({kind:"NOTE",text:"Daxili qeyd"}).expect(200);
+ expect((await adminAgent.get(route)).body.user.adminMemo).toBe("Daxili qeyd");
+ expect((await request(app).get("/api/users/"+user.id)).body.user?.adminMemo).toBeUndefined();
+ const listing=await prisma.listing.findFirstOrThrow({where:{userId:user.id}});
+ await adminAgent.put("/api/admin/limits/"+listing.categoryId).send({kind:"CATEGORY",durationDays:9,monthlyLimit:50}).expect(200);
+ await prisma.listing.update({where:{id:listing.id},data:{status:"PENDING"}});
+ const endpoint="/api/admin/listings/"+listing.id+"/approve";
+ await adminAgent.post(endpoint).expect(200);
+ const expiry=async()=>+(await prisma.listing.findUniqueOrThrow({where:{id:listing.id}})).expiresAt;
+ const date=await expiry();
+ expect(Math.round((date-Date.now())/86400000)).toBe(9);
+ await adminAgent.post(endpoint).expect(200);
+ expect(await expiry()).toBe(date);
+ const report=await prisma.report.findFirstOrThrow();
+ const patch="/api/admin/reports/"+report.id;
+ await adminAgent.patch(patch).send({status:"RESOLVED",adminNote:"Baxıldı"}).expect(200);
+ await adminAgent.patch(patch).send({status:"DISMISSED",adminNote:"Yoxlandı"}).expect(409);
 });

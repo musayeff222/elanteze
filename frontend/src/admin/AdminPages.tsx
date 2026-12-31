@@ -1,5 +1,7 @@
+import {usePermissions} from "./People";
+import {ShieldCheck,Store,KeyRound} from "lucide-react";
 import {CatalogEditor} from "./CatalogEditor";
-import {Plan,Access} from "../pages/Market";
+import {Plan,Access,ExtraStats} from "../pages/Market";
 import { ThemeSwitch } from "../components/MarketTools";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import {
@@ -27,9 +29,11 @@ import { useSettings } from "../context/SettingsContext";
 import { useToast } from "../context/ToastContext";
 import { formatDate, formatPrice } from "../format";
 import { categoryIcon, reportReasons, roleLabel, statusLabel } from "../labels";
-import { Category, Listing, ListingStatus, Role, User } from "../types";
+import { Category, Listing, ListingStatus, User } from "../types";
 
 const actionLabel: Record<string, string> = {
+  STAFF_LOGIN:"Heyət girişi",STAFF_LOGIN_FAILED:"Uğursuz giriş",USER_NOTE:"Daxili qeyd",USER_NAME:"Ad dəyişdi",USER_MESSAGE:"Şəxsi bildiriş",
+  STAFF_ROLE:"Heyət rolu dəyişdi",SESSION_END:"Sessiyalar bağlandı",CHAT_VIEW:"Yazışmaya baxıldı",LISTING_PROMOTION:"Tanıtım dəyişdi",
   BANNER_CREATE:"Banner yaradıldı", BANNER_UPDATE:"Banner yeniləndi", BANNER_DELETE:"Banner silindi",
   USER_UPDATE: "İstifadəçi yeniləndi",
   USER_DELETE: "İstifadəçi silindi",
@@ -68,18 +72,23 @@ export function AdminLayout() {
     queryFn: () => api<{ pending: number; reports: number }>("/api/admin/badges"),
   });
   const admin = isAdmin(user?.role);
+  const {settings}=useSettings();
   const links = [
     { to: "/admin", label: "Panel", icon: LayoutDashboard, end: true },
     ...(admin ? [{ to: "/admin/istifadeciler", label: "İstifadəçilər", icon: Users, end: false }] : []),
+    ...(admin?[{to:"/admin/magazalar",label:"Mağazalar",icon:Store,end:false}]:[]),
+    ...(user?.role==="SUPER_ADMIN"?[{to:"/admin/heyet",label:"İdarə heyəti",icon:ShieldCheck,end:false}]:[]),
+    ...(settings.staging&&user?.role==="SUPER_ADMIN"?[{to:"/admin/maliyye",label:"Maliyyə · sınaq",icon:ClipboardList,end:false}]:[]),
     { to: "/admin/elanlar", label: "Elanlar", icon: Tags, end: false, badge: badges.data?.pending },
     ...(admin ? [{ to: "/admin/kateqoriyalar", label: "Kateqoriyalar", icon: FolderTree, end: false }] : []),
     ...(admin ? [{ to: "/admin/seherler", label: "Şəhərlər", icon: MapPinned, end: false }] : []),
     ...(admin ? [{ to: "/admin/bannerler", label: "Bannerlər", icon: ImageIcon, end: false }] : []),
     { to: "/admin/sikayetler", label: "Şikayətlər", icon: Flag, end: false, badge: badges.data?.reports },
     ...(admin ? [{ to: "/admin/reyler", label: "Qiymətləndirmələr", icon: Star, end: false }] : []),
-    { to: "/admin/yazismalar", label: "Yazışmalar", icon: MessageSquare, end: false },
+    ...(admin?[{ to: "/admin/yazismalar", label: "Yazışmalar", icon: MessageSquare, end: false }]:[]),
     { to: "/admin/teklifler", label: "Təkliflər", icon: Tags, end: false },
     {to:"/admin/destek",label:"Dəstək və idarəetmə",icon:MessageSquare,end:false},
+    {to:"/admin/tehlukesizlik",label:"Təhlükəsizlik",icon:KeyRound,end:false},
     { to: "/admin/jurnal", label: "Jurnal", icon: ClipboardList, end: false },
     ...(user?.role === "SUPER_ADMIN" ? [{ to: "/admin/tenzimlemeler", label: "Tənzimləmələr", icon: Settings, end: false }] : []),
   ];
@@ -93,6 +102,7 @@ export function AdminLayout() {
         </div>
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-6">
           {links.map((item) => (
+            <div key={item.to}>{["/admin/istifadeciler","/admin/elanlar","/admin/tehlukesizlik"].includes(item.to)&&<p className="px-3 pb-1 pt-4 text-xs font-medium uppercase tracking-wider text-white/60">{item.to.endsWith("elanlar")?"Moderasiya":item.to.endsWith("istifadeciler")?"Hesablar":"Sistem"}</p>}
             <NavLink
               key={item.to}
               to={item.to}
@@ -103,7 +113,7 @@ export function AdminLayout() {
               <item.icon size={16} />
               <span className="flex-1">{item.label}</span>
               {item.badge ? <span className="rounded-full bg-amber-400 px-2 text-xs font-bold text-ink">{item.badge}</span> : null}
-            </NavLink>
+            </NavLink></div>
           ))}
         </nav>
       </aside>
@@ -194,6 +204,7 @@ type Stats = {
 
 export function AdminDashboard() {
   const query = useQuery({ queryKey: ["admin-stats"], queryFn: () => api<Stats>("/api/admin/stats") });
+  if(query.isError) return <button onClick={()=>query.refetch()}>Məlumat yüklənmədi · Yenidən cəhd et</button>;
   if (query.isLoading || !query.data) return <p>Yüklənir...</p>;
   const stats = query.data;
   const cards = [
@@ -209,6 +220,7 @@ export function AdminDashboard() {
   return (
     <div className="space-y-6">
       <PageTitle title="Panel" text="Bu gün platformada nə baş verir." />
+      <ExtraStats/>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map(([label, value]) => (
           <article key={String(label)} className="rounded-2xl border border-black/5 bg-white p-4">
@@ -243,7 +255,7 @@ export function AdminDashboard() {
           {stats.latestPeople.map((item) => (
             <div key={item.id} className="flex items-center justify-between border-t border-black/5 py-2 text-sm first:border-0">
               <span>{item.firstName} {item.lastName}</span>
-              <span className="text-mist">{roleLabel[item.role]}</span>
+              
             </div>
           ))}
         </Panel>
@@ -283,61 +295,27 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function AdminUsersPage() {
-  const [page,setPage] = useState(1);
-  const [q, setQ] = useState("");
-  const [role, setRole] = useState("");
-  const query = useQuery({
-    queryKey: ["admin-users", q, role, page],
-    queryFn: () => api<{ pages:number; total:number; items: (User & { emailVerified?: boolean; phoneVerified?: boolean; _count?: { listings: number } })[] }>(`/api/admin/users?page=${page}&q=${encodeURIComponent(q)}&role=${role}`),
-  });
-  return (
-    <AdminOnly>
-      <PageTitle title="İstifadəçilər" text="Axtar, rolunu dəyiş, blokla." />
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-        <input className="rounded-2xl border border-black/10 px-3 py-2 text-sm" value={q} onChange={(event) => {setPage(1); setQ(event.target.value)}} placeholder="Ad, e-poçt və ya telefon" />
-        <select className="rounded-2xl border border-black/10 px-3 py-2 text-sm" value={role} onChange={(event) => {setPage(1); setRole(event.target.value)}}>
-          <option value="">Bütün rollar</option>
-          {Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </div>
-      <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="text-xs uppercase text-mist"><tr><th className="px-4 py-3">İstifadəçi</th><th>Rol</th><th>Təsdiq</th><th>Elan</th><th>Vəziyyət</th></tr></thead>
-          <tbody>
-            {query.data?.items.map((person) => (
-              <tr key={person.id} className="border-t border-black/5">
-                <td className="px-4 py-3">
-                  <Link className="font-semibold" to={`/admin/istifadeciler/${person.id}`}>{person.firstName} {person.lastName}</Link>
-                  <div className="text-mist">{person.email}</div>
-                </td>
-                <td>{roleLabel[person.role || "USER"]}</td>
-                <td>{person.emailVerified ? "e-poçt" : "—"} / {person.phoneVerified ? "telefon" : "—"}</td>
-                <td>{person._count?.listings ?? 0}</td>
-                <td>{person.isBlocked ? <Pill tone="red">Blok</Pill> : <Pill tone="green">Aktiv</Pill>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {query.data && <div className="flex justify-center gap-4 py-4">
-        <button disabled={page<=1} onClick={()=>setPage(page-1)}>← Əvvəlki</button>
-        <span>{page} / {query.data.pages} · {query.data.total} nəfər</span>
-        <button disabled={page>=query.data.pages} onClick={()=>setPage(page+1)}>Növbəti →</button>
-      </div>}
-    </AdminOnly>
-  );
+function Limit({item,category=false,refresh}:{item:{id:string;monthlyLimit?:number|null;durationDays?:number|null},category?:boolean;refresh:()=>Promise<unknown>}){
+ const {push}=useToast();
+ return <details className="my-3 text-sm"><summary className="cursor-pointer font-bold">Elan limiti · {item.monthlyLimit??"Limitsiz"}{category?" / "+(item.durationDays?item.durationDays+" gün":"Standart müddət"):""}</summary>
+ <form className="flex flex-wrap items-end gap-2 py-2" onSubmit={async e=>{
+   e.preventDefault();const f=new FormData(e.currentTarget);
+   try{push((await api<{message:string}>("/api/admin/limits/"+item.id,{method:"PUT",body:JSON.stringify({kind:category?"CATEGORY":"USER",monthlyLimit:f.get("limit")?Number(f.get("limit")):null,durationDays:f.get("days")?Number(f.get("days")):null})})).message);await refresh()}catch(err){push((err as Error).message)}
+ }}>
+ <label>Aylıq elan sayı<input className="block w-36 rounded-lg border p-2" type="number" placeholder="Limitsiz" name="limit" min="0" max="100000" defaultValue={item.monthlyLimit??""}/></label>
+ {category&&<label>Yayım (gün)<input className="block w-36 rounded-lg border p-2" name="days" type="number" placeholder="Standart" min="1" max="365" defaultValue={item.durationDays??""}/></label>}
+ <button className="rounded-lg bg-brand-700 p-2 text-white">Yadda saxla</button></form></details>
 }
-
 export function AdminUserDetailPage() {
   const { id = "" } = useParams();
   const { user: me } = useAuth();
   const { push } = useToast();
-  const query = useQuery({ queryKey: ["admin-user", id], queryFn: () => api<{ user: User & { listings: Listing[]; emailVerified: boolean; phoneVerified: boolean } }>(`/api/admin/users/${id}`) });
+  const query = useQuery({ queryKey: ["admin-user", id], queryFn: () => api<{ user: User & { adminMemo?:string;blockReason?:string;testCredit?:number;testBonus?:number; listings: Listing[]; emailVerified: boolean; phoneVerified: boolean } }>(`/api/admin/users/${id}`) });
   if (!isAdmin(me?.role)) return <AdminOnly><span /></AdminOnly>;
+  if(query.isError) return <button onClick={()=>query.refetch()}>Məlumat yüklənmədi · Yenidən cəhd et</button>;
   if (query.isLoading || !query.data) return <p>Yüklənir...</p>;
   const person = query.data.user;
-  async function save(body: { role?: Role; isBlocked?: boolean; storeName?:string|null; trustedSeller?:boolean }) {
+  async function save(body: { blockReason?:string;isBlocked?: boolean; storeName?:string|null; trustedSeller?:boolean }) {
     try {
       const data = await api<{ message: string }>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(body) });
       push(data.message);
@@ -364,17 +342,28 @@ export function AdminUserDetailPage() {
           }}>Şəxsi profilə çevir</button>}
           <button type="button" className="rounded-xl bg-brand-50 p-2" onClick={()=>save({trustedSeller:!person.trustedSeller})}>{person.trustedSeller?"Etibar nişanını sil":"Etibarlı satıcı nişanı ver"}</button>
         </form>
+        {person.testCredit!==undefined&&<p className="my-2">Sınaq balansı · {(person.testCredit/100).toFixed(2)} ₼ · Bonus {((person.testBonus||0)/100).toFixed(2)} ₼</p>}
+        {person.blockReason&&<p>Blok səbəbi · {person.blockReason}</p>}
+        <div className="my-3 flex flex-wrap gap-3">
+          {["Adı dəyiş","Daxili qeyd","Bildiriş göndər"].map((label,i)=><button key={label} className="rounded-xl border p-2" onClick={async()=>{
+            const text=prompt(label,i===0?person.firstName+" "+person.lastName:i===1?person.adminMemo||"":"");
+            if(!text?.trim()||(i===2&&!confirm(person.firstName+" · Bildiriş göndərilsin?")))return;
+            try{push((await api<{message:string}>("/api/admin/users/"+id+"/care",{method:"POST",body:JSON.stringify({kind:["NAME","NOTE","MESSAGE"][i],text})})).message);query.refetch()}catch(e){push((e as Error).message)}
+          }}>{label}</button>)}
+        </div>
+        {person.adminMemo&&<p className="mb-3 break-words rounded-xl bg-paper p-3">Daxili qeyd · {person.adminMemo}</p>}
+        <Limit item={person} refresh={query.refetch}/>
         <Access id={person.id}/>
         {person.storeName&&<Plan id={person.id}/>}
         <p className="text-mist">{person.bio}</p>
         <p className="mt-2">E-poçt: {person.emailVerified ? "təsdiqli" : "təsdiqsiz"} · Telefon: {person.phoneVerified ? "təsdiqli" : "təsdiqsiz"}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <select className="rounded-full border px-3 py-2" defaultValue={person.role} onChange={(event) => save({ role: event.target.value as Role })}>
-            {Object.entries(roleLabel).filter(([value]) => me?.role === "SUPER_ADMIN" || !["ADMIN", "SUPER_ADMIN"].includes(value) || value === person.role).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-          <button className="rounded-full bg-[#f4f6f8] px-4 py-2 font-semibold" type="button" onClick={() => save({ isBlocked: !person.isBlocked })}>{person.isBlocked ? "Blokdan çıxar" : "Blokla"}</button>
+          <button className="rounded-full border px-3 py-2" onClick={async()=>{
+            if(!confirm("Aktiv sessiyalar bağlansın?"))return;
+            try{push((await api<{message:string}>("/api/admin/users/"+id+"/sessions",{method:"POST"})).message)}catch(e){push((e as Error).message)}
+          }}>Sessiyaları bağla</button>
+          <Link className="rounded-full border px-3 py-2" to={"/admin/elanlar?owner="+id}>Bütün elanlar</Link>
+          <button className="rounded-full bg-[#f4f6f8] px-4 py-2 font-semibold" type="button" onClick={()=>{if(person.isBlocked)return void save({isBlocked:false});const blockReason=prompt("Blok səbəbi");if(blockReason?.trim())void save({isBlocked:true,blockReason})}}>{person.isBlocked ? "Blokdan çıxar" : "Blokla"}</button>
           {me?.role === "SUPER_ADMIN" ? (
             <button className="rounded-full bg-red-600 px-4 py-2 font-semibold text-white" type="button" onClick={async () => {
               if (!confirm("İstifadəçi silinsin?")) return;
@@ -445,6 +434,7 @@ export function AdminCategoriesPage() {
                   }}>Sil</button>
                 </div>
               </div>
+              <Limit item={category} category refresh={query.refetch}/>
               <div className="mt-3 flex flex-wrap gap-2">
                 {category.children?.map((child) => (
                   <span key={child.id} className="rounded-full bg-[#f4f6f8] px-3 py-1 text-sm">{child.name}
@@ -580,15 +570,34 @@ export function AdminBannersPage(){
   </AdminOnly>
 }
 
+function Pager({page,setPage,more}:{page:number;setPage:(n:number)=>void;more?:boolean}){
+ return page>1||more?<div className="flex justify-center gap-4 py-4 text-sm"><button disabled={page===1} onClick={()=>setPage(page-1)}>← Əvvəlki</button>{page}<button disabled={!more} onClick={()=>setPage(page+1)}>Növbəti →</button></div>:null
+}
 export function AdminReportsPage() {
+  const [page,setPage]=useState(1);
+  const access=usePermissions(),cache=useQueryClient();
+  const [status,filter]=useState(""),[busy,working]=useState(false);
+  async function resolve(id:string,decision:string){
+    if(busy)return;
+    const note=prompt("Nəticə qeydi",decision==="RESOLVED"?"Şikayət həll edildi":"Şikayət əsassızdır");
+    if(note===null||!note.trim())return;
+    working(true);
+    try{
+      await api("/api/admin/reports/"+id,{method:"PATCH",body:JSON.stringify({status:decision,adminNote:note})});
+      push("Şikayət bağlandı");
+      await Promise.all(["admin-badges","admin-stats","admin-reports"].map(k=>cache.invalidateQueries({queryKey:[k]})));
+    }catch(err){push((err as Error).message)}finally{working(false)}
+  }
   const { push } = useToast();
   const query = useQuery({
-    queryKey: ["admin-reports"],
-    queryFn: () => api<{ items: { id: string; reason: string; details?: string | null; status: string; listing: { title: string; slug: string }; reporter: { firstName: string; lastName: string } }[] }>("/api/admin/reports"),
+    queryKey: ["admin-reports",page,status],
+    queryFn: () => api<{ hasMore:boolean; items: { id: string; reason: string; details?: string | null; status: string; listing: { title: string; slug: string }; reporter: { firstName: string; lastName: string } }[] }>("/api/admin/reports?page="+page+"&status="+status),
   });
   return (
     <div>
-      <PageTitle title="Şikayətlər" />
+      <PageTitle title="Şikayətlər" /><select aria-label="Status" className="mb-3 rounded-xl border p-2" value={status} onChange={e=>{filter(e.target.value);setPage(1)}}><option value="">Hamısı</option><option value="OPEN">Açıq</option><option value="REVIEWING">Baxılır</option><option value="RESOLVED">Həll edildi</option><option value="DISMISSED">Rədd edildi</option></select>
+        {query.isError?<button onClick={()=>query.refetch()}>Yüklənmədi · Yenidən cəhd et</button>:query.isLoading?<p>Yüklənir…</p>:!query.data?.items.length?<p>Nəticə yoxdur</p>:null}
+        <Pager page={page} setPage={setPage} more={query.data?.hasMore}/>
       <div className="space-y-3">
         {query.data?.items.map((report) => (
           <article key={report.id} className="rounded-2xl border border-black/5 bg-white p-4 text-sm">
@@ -599,18 +608,10 @@ export function AdminReportsPage() {
             <p className="mt-1">{reportReasons.find((item) => item.value === report.reason)?.label}</p>
             <p className="text-mist">{report.details}</p>
             <p className="mt-1 text-mist">{report.reporter.firstName} {report.reporter.lastName}</p>
-            <div className="mt-3 flex gap-2">
-              <Mini onClick={async () => {
-                const adminNote = prompt("Nəticə qeydi") || "Şikayət həll edildi";
-                await api(`/api/admin/reports/${report.id}`, { method: "PATCH", body: JSON.stringify({ status: "RESOLVED", adminNote }) });
-                push("Şikayət bağlandı");
-                query.refetch();
-              }}>Həll et</Mini>
-              <Mini onClick={async () => {
-                await api(`/api/admin/reports/${report.id}`, { method: "PATCH", body: JSON.stringify({ status: "DISMISSED", adminNote: "Şikayət əsassızdır" }) });
-                query.refetch();
-              }}>Rədd et</Mini>
-            </div>
+            {access?.canWrite&&["OPEN","REVIEWING"].includes(report.status)&&<div className="mt-3 flex gap-2">
+              <Mini onClick={()=>resolve(report.id,"RESOLVED")}>Həll et</Mini>
+              <Mini onClick={()=>resolve(report.id,"DISMISSED")}>Rədd et</Mini>
+            </div>}
           </article>
         ))}
       </div>
@@ -619,13 +620,16 @@ export function AdminReportsPage() {
 }
 
 export function AdminReviewsPage() {
+  const [page,setPage]=useState(1);
   const query = useQuery({
-    queryKey: ["admin-reviews"],
-    queryFn: () => api<{ items: { id: string; rating: number; reviewer: { firstName: string; lastName: string }; reviewee: { firstName: string; lastName: string }; listing: { title: string } }[] }>("/api/admin/reviews"),
+    queryKey: ["admin-reviews",page],
+    queryFn: () => api<{ hasMore:boolean; items: { id: string; rating: number; reviewer: { firstName: string; lastName: string }; reviewee: { firstName: string; lastName: string }; listing: { title: string } }[] }>("/api/admin/reviews?page="+page),
   });
   return (
     <AdminOnly>
       <PageTitle title="Qiymətləndirmələr" />
+        {query.isError?<button onClick={()=>query.refetch()}>Yüklənmədi · Yenidən cəhd et</button>:query.isLoading?<p>Yüklənir…</p>:!query.data?.items.length?<p>Nəticə yoxdur</p>:null}
+        <Pager page={page} setPage={setPage} more={query.data?.hasMore}/>
       <div className="space-y-2">
         {query.data?.items.map((review) => (
           <article key={review.id} className="flex items-center justify-between rounded-2xl border border-black/5 bg-white p-4 text-sm">
@@ -653,9 +657,10 @@ type ConversationRow = {
 };
 
 export function AdminConversationsPage() {
+  const [page,setPage]=useState(1);
   const [chatPage,setChatPage] = useState(1);
   const { id } = useParams();
-  const list = useQuery({ queryKey: ["admin-chats"], queryFn: () => api<{ items: ConversationRow[] }>("/api/admin/conversations") });
+  const list = useQuery({ queryKey: ["admin-chats",page], queryFn: () => api<{ hasMore:boolean; items: ConversationRow[] }>("/api/admin/conversations?page="+page) });
   const detail = useQuery({
     queryKey: ["admin-chat", id, chatPage],
     enabled: Boolean(id),
@@ -665,6 +670,8 @@ export function AdminConversationsPage() {
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <div>
         <PageTitle title="Yazışmalar" text="Yalnız baxış. Mesaj göndərilmir." />
+        {list.isError?<button onClick={()=>list.refetch()}>Yüklənmədi · Yenidən cəhd et</button>:list.isLoading?<p>Yüklənir…</p>:!list.data?.items.length?<p>Nəticə yoxdur</p>:null}
+        <Pager page={page} setPage={setPage} more={list.data?.hasMore}/>
         <div className="space-y-2">
           {list.data?.items.map((item) => (
             <Link onClick={()=>setChatPage(1)} key={item.id} to={`/admin/yazismalar/${item.id}`} className={`block rounded-2xl border bg-white p-3 text-sm ${item.id === id ? "border-[#0c1412]" : "border-black/5"}`}>
@@ -699,13 +706,16 @@ export function AdminConversationsPage() {
 }
 
 export function AdminOffersPage() {
+  const [page,setPage]=useState(1);
   const query = useQuery({
-    queryKey: ["admin-offers"],
-    queryFn: () => api<{ items: { id: string; amount: number; status: string; message?: string | null; createdAt: string; listing: { title: string; slug: string; price: number }; buyer: { firstName: string; lastName: string } }[] }>("/api/admin/offers"),
+    queryKey: ["admin-offers",page],
+    queryFn: () => api<{ hasMore:boolean; items: { id: string; amount: number; status: string; message?: string | null; createdAt: string; listing: { title: string; slug: string; price: number }; buyer: { firstName: string; lastName: string } }[] }>("/api/admin/offers?page="+page),
   });
   return (
     <div>
       <PageTitle title="Təkliflər" text="Alıcıların qiymət təklifləri. Yalnız baxış." />
+        {query.isError?<button onClick={()=>query.refetch()}>Yüklənmədi · Yenidən cəhd et</button>:query.isLoading?<p>Yüklənir…</p>:!query.data?.items.length?<p>Nəticə yoxdur</p>:null}
+        <Pager page={page} setPage={setPage} more={query.data?.hasMore}/>
       <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white">
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="text-xs uppercase text-mist"><tr><th className="px-4 py-3">Elan</th><th>Alıcı</th><th>Təklif</th><th>Status</th><th>Tarix</th></tr></thead>
@@ -731,11 +741,13 @@ export function AdminAuditPage() {
   const [page, setPage] = useState(1);
   const query = useQuery({
     queryKey: ["admin-audit", q, page],
-    queryFn: () => api<{ items: { id: string; action: string; entity: string; entityId?:string; createdAt: string; actor?: { firstName: string; lastName: string } | null }[]; page: number; pages: number }>(`/api/admin/audit?q=${encodeURIComponent(q)}&page=${page}`),
+    queryFn: () => api<{ items: { id: string; action: string; meta?:Record<string,unknown>; entity: string; entityId?:string; createdAt: string; actor?: { firstName: string; lastName: string } | null }[]; page: number; pages: number }>(`/api/admin/audit?q=${encodeURIComponent(q)}&page=${page}`),
   });
   return (
     <div>
       <PageTitle title="Əməliyyat jurnalı" />
+      {query.isError&&<button onClick={()=>query.refetch()}>Jurnal yüklənmədi · Yenidən cəhd et</button>}
+      <div className="mb-3 flex flex-wrap gap-2">{[["","Hamısı"],["STAFF_LOGIN","Girişlər"],["STAFF_ROLE","Rollar"],["LISTING_","Elanlar"],["CHAT_VIEW","Yazışmalara baxış"]].map(([key,label])=><button key={key} className={"rounded-xl px-3 py-2 text-sm "+(q===key?"bg-brand-700 text-white":"bg-white")} onClick={()=>{setQ(key);setPage(1)}}>{label}</button>)}</div>
       <input className="mb-4 rounded-2xl border px-3 py-2 text-sm" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }} placeholder="Ad, əməliyyat, obyekt və ya ID" />
       <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white">
         <table className="w-full text-left text-sm">
@@ -743,7 +755,8 @@ export function AdminAuditPage() {
           <tbody>
             {query.data?.items.map((item) => (
               <tr key={item.id} className="border-t border-black/5">
-                <td className="px-4 py-3">{actionLabel[item.action] || item.action}</td>
+                <td className="px-4 py-3">{actionLabel[item.action] || item.action}
+                {item.meta&&Object.keys(item.meta).length>0&&<details><summary className="cursor-pointer text-xs text-brand-700">Ətraflı</summary>{Object.entries(item.meta).map(([k,v])=><p key={k}>{k} · {String(v)}</p>)}</details>}</td>
                 <td>{item.actor ? `${item.actor.firstName} ${item.actor.lastName}` : "—"}</td>
                 <td>{item.entity}<small className="block text-mist">{item.entityId}</small></td>
                 <td>{new Date(item.createdAt).toLocaleString("az-AZ")}</td>
@@ -756,7 +769,7 @@ export function AdminAuditPage() {
         <div className="mt-3 flex gap-2">
           <Mini onClick={() => setPage((value) => Math.max(1, value - 1))}>Əvvəlki</Mini>
           <span className="py-1 text-sm">{query.data.page} / {query.data.pages}</span>
-          <Mini onClick={() => setPage((value) => value + 1)}>Növbəti</Mini>
+          <Mini onClick={() => setPage(Math.min(query.data.pages,page+1))}>Növbəti</Mini>
         </div>
       ) : null}
     </div>
@@ -771,6 +784,7 @@ export function AdminSettingsPage() {
   const [form, setForm] = useState<Record<string, string> | null>(null);
   if (user?.role !== "SUPER_ADMIN") return <p className="rounded-2xl bg-white p-6 text-sm">Tənzimləmələr yalnız baş admin üçündür.</p>;
   const data = form || query.data;
+  if (query.isError)return <button onClick={()=>query.refetch()}>Yüklənmədi · Yenidən cəhd et</button>;
   if (!data) return <p>Yüklənir...</p>;
   function set(key: string, value: string) {
     setForm({ ...(form || query.data || {}), [key]: value });

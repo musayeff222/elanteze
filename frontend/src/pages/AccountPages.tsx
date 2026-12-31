@@ -1,4 +1,4 @@
-import {AccountExtras,root} from "./Market";
+import {AccountExtras,root,Purchase} from "./Market";
 import {
   ArrowUpRight,
   Bell,
@@ -412,33 +412,7 @@ export function AccountPage() {
                       (listing.requestedPromotion ? (
                         <p className="text-sm">Gözləyir · {listing.requestedPromotion}</p>
                       ) : (
-                        <details className="my-2 text-sm">
-                          <summary className="cursor-pointer font-bold text-brand-700">
-                            Elanı tanıt · pulsuz test
-                          </summary>
-                          <p>Admin təsdiqindən sonra aktivləşir. Ödəniş tutulmur.</p>
-                          {["VIP", "PREMIUM", "BUMP"].map((plan) => (
-                            <button
-                              className="mr-2 mt-2 rounded-lg bg-brand-50 p-2"
-                              type="button"
-                              key={plan}
-                              onClick={async () => {
-                                try {
-                                  const data = await api<{ message: string }>(
-                                    "/api/listings/" + listing.id + "/promotion",
-                                    { method: "POST", body: JSON.stringify({ plan }) },
-                                  );
-                                  push(data.message);
-                                  await listings.refetch();
-                                } catch (e) {
-                                  push((e as Error).message);
-                                }
-                              }}
-                            >
-                              {plan === "BUMP" ? "Yuxarı çək" : plan}
-                            </button>
-                          ))}
-                        </details>
+                        <Purchase id={listing.id}/>
                       ))}
                     {listing.rejectionReason && <p className="text-sm text-red-600">{listing.rejectionReason}</p>}
                   </div>

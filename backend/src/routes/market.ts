@@ -1,3 +1,4 @@
+import {panel} from "./panel";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
@@ -80,6 +81,7 @@ market.get("/categories/:id",run(async(req,res)=>{
  res.json(await prisma.category.findMany({where:{listings:{some:{...publicListing(),userId:req.params.id,user:{storeName:{not:null},deletedAt:null,isBlocked:false}}}},select:{slug:true,name:true}}));
 }));
 market.use(requireAuth);
+market.use("/panel",panel);
 market.get(
   "/mine",
   run(async (req, res) => {

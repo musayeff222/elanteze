@@ -72,6 +72,7 @@ export function AdminLoginPage() {
           <button className="mt-5 w-full rounded-full bg-[#0c1412] py-3 text-sm font-bold text-white disabled:opacity-60" type="submit" disabled={busy}>
             {busy ? "Yoxlanılır..." : "Panelə daxil ol"}
           </button>
+          <Link to="/sifre-unutdum" className="mt-4 block text-center text-sm font-semibold text-brand-700">Şifrəni unutdum</Link>
           <Link to="/" className="mt-4 block text-center text-sm text-mist">Sayta qayıt</Link>
         </form>
       </section>

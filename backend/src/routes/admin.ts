@@ -1,3 +1,5 @@
+import { z } from "zod";
+import {getIo} from "../lib/socketHub";
 import { ListingStatus, Prisma, Role } from "@prisma/client";
 import { Router } from "express";
 import { config } from "../config";
@@ -21,6 +23,85 @@ adminRouter.use(asyncHandler(async(req,res,next)=>{
   next();
 }));
 
+const pageOf = (v: unknown) => Math.min(100000, Math.max(1, parseInt(String(v),10)||1));
+async function listingEnd(categoryId:string){
+  const category=await prisma.category.findUniqueOrThrow({where:{id:categoryId},select:{durationDays:true}});
+  return new Date(Date.now()+(category.durationDays??config.listingTtlDays)*86400000);
+}
+adminRouter.put("/limits/:id",requireRole("SUPER_ADMIN","ADMIN"),asyncHandler(async(req,res)=>{
+  const {kind,monthlyLimit,durationDays}=z.object({
+    kind:z.enum(["USER","CATEGORY"]),monthlyLimit:z.number().int().min(0).max(100000).nullable(),
+    durationDays:z.number().int().min(1).max(365).nullable().optional()
+  }).parse(req.body);
+  const id=req.params.id;
+  if(kind==="USER")await prisma.user.update({where:{id,role:"USER"},data:{monthlyLimit}});
+  else await prisma.category.update({where:{id,parentId:null},data:{monthlyLimit,durationDays}});
+  await audit({actorId:req.user!.id,action:"LIMIT_CHANGE",entity:kind,entityId:id,meta:{monthlyLimit,durationDays}});
+  res.json({message:"Limit saxlanıldı"});
+}));
+const staffOnly = requireRole("SUPER_ADMIN");
+adminRouter.get("/permissions",asyncHandler(async(req,res)=>{
+  const u=await prisma.user.findUniqueOrThrow({where:{id:req.user!.id},select:{role:true,reviewOnly:true}});
+  res.json({canWrite:u.role!=="MODERATOR"||!u.reviewOnly,admin:u.role!=="MODERATOR"});
+}));
+
+adminRouter.get("/staff",staffOnly,asyncHandler(async(req,res)=>{
+  const page=pageOf(req.query.page);
+  const q=String(req.query.q||"").trim();
+  const where:Prisma.UserWhereInput={role:{not:"USER"},deletedAt:null,
+    OR:q?["email","firstName","lastName"].map(key=>({[key]:{contains:q,mode:"insensitive"}})):undefined};
+  const [total,items]=await prisma.$transaction([
+    prisma.user.count({where}),
+    prisma.user.findMany({where,orderBy:[{role:"desc"},{id:"asc"}],take:20,skip:(page-1)*20,
+      select:{id:true,firstName:true,lastName:true,email:true,role:true,reviewOnly:true,lastSeenAt:true,isBlocked:true}})
+  ]);
+  res.json({items,total,pages:Math.max(1,Math.ceil(total/20))});
+}));
+
+adminRouter.post("/staff",staffOnly,asyncHandler(async(req,res)=>{
+  const input=z.object({email:z.string().trim().email(),role:z.enum(["USER","MODERATOR","ADMIN","SUPER_ADMIN"]),
+    previous:z.enum(["USER","MODERATOR","ADMIN","SUPER_ADMIN"]),reviewOnly:z.boolean().default(false)}).strict().parse(req.body);
+  const changedId=await prisma.$transaction(async tx=>{
+    const target=await tx.user.findFirst({where:{email:input.email.toLowerCase(),deletedAt:null}});
+    if(!target || target.role!==input.previous) throw new HttpError(409,"Hesab tapılmadı və ya rol dəyişib");
+    if(target.id===req.user!.id) throw new HttpError(400,"Öz rolunuzu dəyişə bilməzsiniz");
+    if(input.role!=="USER" && (target.isBlocked || (target.suspendedUntil && target.suspendedUntil>new Date())))
+      throw new HttpError(409,"Girişi məhdud hesabdır");
+    if(target.role==="USER" && (!target.emailVerified || target.storeName || input.role==="USER"))
+      throw new HttpError(400,"Təsdiqlənmiş e-poçtu olan şəxsi hesab seçin");
+    const reviewOnly=input.role==="MODERATOR" && input.reviewOnly;
+    const changed=await tx.user.updateMany({where:{id:target.id,role:input.previous,deletedAt:null},data:{role:input.role,reviewOnly}});
+    if(!changed.count) throw new HttpError(409,"Səhifəni yeniləyin");
+    if(!await tx.user.count({where:{role:"SUPER_ADMIN",isBlocked:false,deletedAt:null}})) throw new HttpError(409,"Baş admin qalmalıdır");
+    await tx.refreshToken.updateMany({where:{userId:target.id},data:{revoked:true}});
+    await tx.auditLog.create({data:{actorId:req.user!.id,entity:"User",entityId:target.id,action:"STAFF_ROLE",
+      meta:{previous:target.role,role:input.role,reviewOnly}}});
+    return target.id;
+  },{isolationLevel:"Serializable"});
+  getIo()?.in("user:"+changedId).disconnectSockets(true);
+  res.json({message:"Rol yeniləndi. Hesaba yenidən giriş tələb olunur."});
+}));
+
+adminRouter.post("/users/:id/care",requireRole("ADMIN","SUPER_ADMIN"),asyncHandler(async(req,res)=>{
+  const {kind,text}=z.object({kind:z.enum(["NOTE","MESSAGE","NAME"]),text:z.string().trim().min(1).max(500)}).parse(req.body);
+  const target=await prisma.user.findFirst({where:{id:req.params.id,role:"USER",deletedAt:null}});
+  if(!target)throw new HttpError(404,"İstifadəçi tapılmadı");
+  if(kind==="MESSAGE")await notify({userId:target.id,type:"ANNOUNCEMENT",title:"İdarə heyətindən bildiriş",body:sanitizeText(text)});
+  else{
+    const [firstName,...rest]=sanitizeText(text).split(/\s+/),lastName=rest.join(" ");
+    if(kind==="NAME" && (!lastName || firstName.length>60 || lastName.length>60))throw new HttpError(400,"Ad və soyadı yoxlayın");
+    await prisma.user.update({where:{id:target.id,role:"USER"},data:kind==="NAME"?{firstName,lastName}:{adminMemo:sanitizeText(text)}});
+  }
+  await audit({actorId:req.user!.id,action:"USER_"+kind,entity:"User",entityId:target.id});
+  res.json({message:"Əməliyyat tamamlandı"});
+}));
+adminRouter.post("/users/:id/sessions",requireRole("ADMIN","SUPER_ADMIN"),asyncHandler(async(req,res)=>{
+  const result=await prisma.refreshToken.updateMany({where:{user:{id:req.params.id,role:"USER"},revoked:false},data:{revoked:true}});
+  if(result.count)getIo()?.in("user:"+req.params.id).disconnectSockets(true);
+  await audit({actorId:req.user!.id,action:"SESSION_END",entity:"User",entityId:req.params.id,meta:{count:result.count}});
+  res.json({message:"Bağlanan sessiyalar: "+result.count});
+}));
+
 adminRouter.get(
   "/stats",
   asyncHandler(async (_req, res) => {
@@ -42,8 +123,8 @@ adminRouter.get(
       recentUsers,
       byCategory,
     ] = await Promise.all([
-      prisma.user.count({ where: { deletedAt: null } }),
-      prisma.user.count({ where: { deletedAt: null, isBlocked: false, lastSeenAt: { gte: weekAgo } } }),
+      prisma.user.count({ where: { role:"USER", deletedAt: null } }),
+      prisma.user.count({ where: { role:"USER", deletedAt: null, isBlocked: false, lastSeenAt: { gte: weekAgo } } }),
       prisma.listing.count({ where: { status: { not: "DELETED" } } }),
       prisma.listing.count({ where: { status: "ACTIVE" } }),
       prisma.listing.count({ where: { status: "PENDING" } }),
@@ -51,7 +132,7 @@ adminRouter.get(
       prisma.report.count({ where: { status: { in: ["OPEN", "REVIEWING"] } } }),
       prisma.message.count(),
       prisma.listing.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
-      prisma.user.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
+      prisma.user.findMany({ where: { role:"USER", createdAt: { gte: since } }, select: { createdAt: true } }),
       prisma.category.findMany({
         where: { parentId: null },
         select: { name: true, _count: { select: { listings: { where: { status: { not: "DELETED" } } } } } },
@@ -92,7 +173,7 @@ adminRouter.get(
         include: { listing: { select: { title: true, slug: true } } },
       }),
       prisma.user.findMany({
-        where: { deletedAt: null },
+        where: { role:"USER", deletedAt: null },
         orderBy: { createdAt: "desc" },
         take: 6,
         select: { id: true, firstName: true, lastName: true, email: true, role: true, createdAt: true },
@@ -111,7 +192,7 @@ adminRouter.get(
       listingsByDay: bucket(recentListings),
       usersByDay: bucket(recentUsers),
       listingsByCategory: byCategory.map((item) => ({ name: item.name, count: item._count.listings })),
-      recentAudit,
+      recentAudit:recentAudit.map(({meta,...row})=>row),
       latestListings: latestListings.map((item) => ({ ...item, price: Number(item.price) })),
       latestReports,
       latestPeople,
@@ -135,19 +216,20 @@ adminRouter.get(
   requireRole("ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const q = String(req.query.q || "").trim();
-    const role = typeof req.query.role === "string" ? (req.query.role as Role) : undefined;
+    const stores=req.query.stores==="1";
     const blocked = req.query.blocked === "true" ? true : req.query.blocked === "false" ? false : undefined;
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = 20;
     const where: Prisma.UserWhereInput = { deletedAt: null };
-    if (role) where.role = role;
+    where.role="USER";
+    if(stores) where.storeName={not:null};
     if (blocked !== undefined) where.isBlocked = blocked;
     if (q) {
       where.OR = [
         { firstName: { contains: q, mode: "insensitive" } },
         { lastName: { contains: q, mode: "insensitive" } },
         { email: { contains: q, mode: "insensitive" } },
-        { phone: { contains: q } },
+        { phone: { contains: q } },{storeName:{contains:q,mode:"insensitive"}},
       ];
     }
     const [total, items] = await prisma.$transaction([
@@ -162,6 +244,7 @@ adminRouter.get(
           phone: true,
           role: true,
           isBlocked: true,
+          storeName:true,storePlan:true,storeLimit:true,storeFeatured:true,
           emailVerified: true,
           phoneVerified: true,
           createdAt: true,
@@ -183,7 +266,7 @@ adminRouter.get(
   requireRole("ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const user = await prisma.user.findUnique({
-      where: { id: req.params.id },
+      where: { id: req.params.id,role:"USER" },
       include: {
         city: true,
         listings: {
@@ -204,6 +287,8 @@ adminRouter.get(
         phone: user.phone,
         role: user.role,
         bio: user.bio,
+        monthlyLimit:user.monthlyLimit,adminMemo:user.adminMemo,blockReason:user.blockReason,
+        ...(req.user!.role==="SUPER_ADMIN"&&process.env.STAGING_MODE==="true"?{testCredit:user.testCredit,testBonus:user.testBonus}:{}),
         avatarUrl: user.avatarUrl,
         isBlocked: user.isBlocked, storeName:user.storeName, trustedSeller:user.trustedSeller,
         emailVerified: user.emailVerified,
@@ -223,22 +308,23 @@ adminRouter.patch(
   validate(userAdminSchema),
   asyncHandler(async (req, res) => {
     if (req.params.id === req.user!.id) throw new HttpError(400, "Öz hesabınızı bu formada dəyişə bilməzsiniz");
-    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    const target = await prisma.user.findUnique({ where: { id: req.params.id,role:"USER" } });
     if (!target || target.deletedAt) throw new HttpError(404, "İstifadəçi tapılmadı");
-    const body = req.body as { role?: Role; isBlocked?: boolean; storeName?:string|null; trustedSeller?:boolean };
-    if ((target.role==="ADMIN"||target.role==="SUPER_ADMIN") || body.role && (body.role === "ADMIN" || body.role === "SUPER_ADMIN")) {
-      if (req.user!.role !== "SUPER_ADMIN") throw new HttpError(403, "Bu rolu yalnız baş admin dəyişə bilər");
-    }
+    const body = req.body as { blockReason?:string; role?: Role; isBlocked?: boolean; storeName?:string|null; trustedSeller?:boolean };
+    if(body.role!==undefined) throw new HttpError(403,"Rollar yalnız idarə heyəti bölməsində dəyişdirilir");
     if(body.storeName===null)await prisma.team.deleteMany({where:{store:target.id}});
     const user = await prisma.user.update({
-      where: { id: target.id },
+      where: { id: target.id,role:"USER" },
       data: {
-        role: body.role,
+
+        blockReason:body.isBlocked===undefined?undefined:body.isBlocked?body.blockReason||null:null,
         isBlocked: body.isBlocked, storeName:body.storeName, trustedSeller:body.trustedSeller,
         ...(body.storeName===null?{storeSlug:null,vacation:false,storeLogo:null,storeCover:null,storeHours:null,storeAbout:null,storePlan:"Standart",storeLimit:null,storeFeatured:false}:{}),
         followers: body.storeName === null ? { deleteMany: {} } : undefined,
       },
     });
+    if(body.isBlocked)getIo()?.in("user:"+target.id).disconnectSockets(true);
+    if(body.isBlocked) await prisma.refreshToken.updateMany({where:{userId:target.id},data:{revoked:true}});
     await audit({ actorId: req.user!.id, action: "USER_UPDATE", entity: "User", entityId: user.id, meta: body });
     res.json({ message: "İstifadəçi yeniləndi", user: { id: user.id, role: user.role, isBlocked: user.isBlocked } });
   }),
@@ -249,13 +335,13 @@ adminRouter.delete(
   requireRole("SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     if (req.params.id === req.user!.id) throw new HttpError(400, "Öz hesabınızı silə bilməzsiniz");
-    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    const target = await prisma.user.findUnique({ where: { id: req.params.id,role:"USER" } });
     if (!target || target.deletedAt) throw new HttpError(404, "İstifadəçi tapılmadı");
     await prisma.$transaction([
       prisma.listing.updateMany({ where: { userId: target.id, status: { not: "DELETED" } }, data: { selfHidden:false, status: "HIDDEN" } }),
       prisma.refreshToken.updateMany({ where: { userId: target.id }, data: { revoked: true } }),
       prisma.user.update({
-        where: { id: target.id },
+        where: { id: target.id,role:"USER" },
         data: {
           deletedAt: new Date(),
           isBlocked: true,
@@ -288,6 +374,7 @@ adminRouter.get(
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = 12;
     const where: Prisma.ListingWhereInput = {};
+    if (typeof req.query.owner==="string" && req.query.owner) where.userId=req.query.owner;
     if (featured) where.isFeatured = true;
     if(req.query.risk==="1") where.riskReason={not:null};
     if(req.query.requests==="1") where.requestedPromotion={not:null};
@@ -367,6 +454,8 @@ adminRouter.get(
     });
     if (!listing) throw new HttpError(404, "Elan tapılmadı");
     res.json({
+      history:await prisma.auditLog.findMany({where:{entity:"Listing",entityId:listing.id},orderBy:{createdAt:"desc"},take:30,
+        select:{action:true,createdAt:true,actor:{select:{firstName:true,lastName:true}}}}),
       listing: serializeListing(listing as ListingRecord, { showPhone: true, ownerView: true }),
       reports: listing.reports.map((report) => ({
         id: report.id,
@@ -395,12 +484,13 @@ adminRouter.post(
     const listings = await prisma.listing.findMany({ where: { id: { in: ids } } });
     for (const listing of listings) {
       if (action === "approve" || action === "restore") {
+        if(listing.status==="ACTIVE") continue;
         const updated = await prisma.listing.update({
-          where: { id: listing.id },
+          where: { id: listing.id, status:listing.status },
           data: {
-            status: "ACTIVE",
+            status: "ACTIVE", soldAt:null, selfHidden:false,
             rejectionReason: null,
-            expiresAt: new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000),
+            expiresAt: await listingEnd(listing.categoryId),
             expiryNotified: false,
           },
         });
@@ -471,12 +561,13 @@ adminRouter.post(
   "/listings/:id/approve",
   asyncHandler(async (req, res) => {
     const listing = await listingOr404(req.params.id);
+    if(listing.status==="ACTIVE"){res.json({message:"Elan artıq aktivdir"});return;}
     const updated = await prisma.listing.update({
-      where: { id: listing.id },
+      where: { id: listing.id, status:listing.status },
       data: {
-        status: "ACTIVE",
+        status: "ACTIVE", soldAt:null, selfHidden:false,
         rejectionReason: null,
-        expiresAt: new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000),
+        expiresAt: await listingEnd(listing.categoryId),
         expiryNotified: false,
       },
     });
@@ -525,12 +616,13 @@ adminRouter.post(
   "/listings/:id/restore",
   asyncHandler(async (req, res) => {
     const listing = await listingOr404(req.params.id);
+    if(listing.status==="ACTIVE"){res.json({message:"Elan artıq aktivdir"});return;}
     await prisma.listing.update({
-      where: { id: listing.id },
+      where: { id: listing.id, status:listing.status },
       data: {
-        status: "ACTIVE",
+        status: "ACTIVE", soldAt:null, selfHidden:false,
         rejectionReason: null,
-        expiresAt: new Date(Date.now() + config.listingTtlDays * 24 * 60 * 60 * 1000),
+        expiresAt: await listingEnd(listing.categoryId),
         expiryNotified: false,
       },
     });
@@ -662,16 +754,17 @@ adminRouter.get(
   "/reports",
   asyncHandler(async (req, res) => {
     const status = typeof req.query.status === "string" ? req.query.status : undefined;
+    const page=pageOf(req.query.page);
     const items = await prisma.report.findMany({
       where: status ? { status: status as never } : undefined,
       include: {
         listing: { select: { id: true, title: true, slug: true, status: true } },
         reporter: { select: { id: true, firstName: true, lastName: true, email: true } },
       },
-      orderBy: { createdAt: "desc" },
-      take: 100,
+      orderBy: [{ createdAt: "desc" },{id:"desc"}],
+      skip:(page-1)*30, take:31,
     });
-    res.json({ items });
+    res.json({ items:items.slice(0,30),hasMore:items.length>30 });
   }),
 );
 
@@ -682,8 +775,9 @@ adminRouter.patch(
     const report = await prisma.report.findUnique({ where: { id: req.params.id }, include: { listing: true } });
     if (!report) throw new HttpError(404, "Şikayət tapılmadı");
     const body = req.body as { status: "OPEN" | "REVIEWING" | "RESOLVED" | "DISMISSED"; adminNote?: string };
+    if(report.status==="RESOLVED" || report.status==="DISMISSED") throw new HttpError(409,"Şikayət artıq bağlanıb");
     const updated = await prisma.report.update({
-      where: { id: report.id },
+      where: { id: report.id,status:report.status },
       data: {
         status: body.status,
         adminNote: body.adminNote ? sanitizeText(body.adminNote) : report.adminNote,
@@ -707,17 +801,18 @@ adminRouter.patch(
 adminRouter.get(
   "/reviews",
   requireRole("ADMIN", "SUPER_ADMIN"),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const page=pageOf(req.query.page);
     const items = await prisma.review.findMany({
       select: { id:true, rating:true,
         reviewer: { select: { firstName: true, lastName: true } },
         reviewee: { select: { firstName: true, lastName: true } },
         listing: { select: { title: true, slug: true } },
       },
-      orderBy: { createdAt: "desc" },
-      take: 50,
+      orderBy: [{ createdAt: "desc" },{id:"desc"}],
+      skip:(page-1)*30, take:31,
     });
-    res.json({ items });
+    res.json({ items:items.slice(0,30),hasMore:items.length>30 });
   }),
 );
 
@@ -903,8 +998,10 @@ adminRouter.delete(
 
 adminRouter.get(
   "/conversations",
+  requireRole("ADMIN","SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const q = String(req.query.q || "").trim();
+    const page=pageOf(req.query.page);
     const items = await prisma.conversation.findMany({
       where: q
         ? {
@@ -922,11 +1019,11 @@ adminRouter.get(
         messages: { orderBy: { createdAt: "desc" }, take: 1 },
         _count: { select: { messages: true } },
       },
-      orderBy: { lastMessageAt: "desc" },
-      take: 80,
+      orderBy: [{ lastMessageAt: "desc" },{id:"desc"}],
+      skip:(page-1)*30, take:31,
     });
     res.json({
-      items: items.map((item) => ({
+      hasMore:items.length>30,items: items.slice(0,30).map((item) => ({
         ...item,
         listing: { ...item.listing, price: Number(item.listing.price) },
       })),
@@ -936,6 +1033,7 @@ adminRouter.get(
 
 adminRouter.get(
   "/conversations/:id",
+  requireRole("ADMIN","SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const conversation = await prisma.conversation.findUnique({
       where: { id: req.params.id },
@@ -947,6 +1045,7 @@ adminRouter.get(
       },
     });
     if (!conversation) throw new HttpError(404, "Yazışma tapılmadı");
+    await audit({actorId:req.user!.id,action:"CHAT_VIEW",entity:"Conversation",entityId:conversation.id});
     res.json({
       conversation: {
         ...conversation,
@@ -960,17 +1059,18 @@ adminRouter.get(
 
 adminRouter.get(
   "/offers",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const page=pageOf(req.query.page);
     const items = await prisma.offer.findMany({
       include: {
         listing: { select: { id: true, title: true, slug: true, price: true } },
         buyer: { select: { id: true, firstName: true, lastName: true } },
       },
-      orderBy: { createdAt: "desc" },
-      take: 80,
+      orderBy: [{ createdAt: "desc" },{id:"desc"}],
+      skip:(page-1)*30, take:31,
     });
     res.json({
-      items: items.map((item) => ({
+      hasMore:items.length>30,items: items.slice(0,30).map((item) => ({
         ...item,
         amount: Number(item.amount),
         listing: { ...item.listing, price: Number(item.listing.price) },
@@ -992,13 +1092,13 @@ adminRouter.get(
       prisma.auditLog.count({ where }),
       prisma.auditLog.findMany({
         where,
-        select: {id:true,action:true,entity:true,entityId:true,createdAt:true,actor: { select: { firstName: true, lastName: true } } },
+        select: {id:true,meta:true,action:true,entity:true,entityId:true,createdAt:true,actor: { select: { firstName: true, lastName: true } } },
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
       }),
     ]);
-    res.json({ items, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+    res.json({ items:items.map(row=>({...row,meta:Object.fromEntries(Object.entries(row.meta||{}).filter(([key])=>["monthlyLimit","durationDays","amount","VIP","PREMIUM","BUMP","previous","role","reviewOnly","isBlocked","status","days","count","plan","action","trustedSeller","storeName"].includes(key)))})), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
   }),
 );
 
@@ -1010,7 +1110,7 @@ adminRouter.get("/insights",asyncHandler(async(req,res)=>{
   async function period(gte:Date,lt:Date){
     const createdAt={gte,lt};
     const [users,listings,sold,messages,offers,favorites,searches,follows,reports]=await prisma.$transaction([
-      prisma.user.count({where:{createdAt}}),prisma.listing.count({where:{createdAt}}),
+      prisma.user.count({where:{createdAt,role:"USER",deletedAt:null}}),prisma.listing.count({where:{createdAt}}),
       prisma.listing.count({where:{soldAt:createdAt,status:"SOLD"}}),
       prisma.message.count({where:{createdAt}}),prisma.offer.count({where:{createdAt}}),
       prisma.favorite.count({where:{createdAt}}),prisma.savedSearch.count({where:{createdAt}}),

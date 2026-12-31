@@ -69,6 +69,12 @@ enum OfferStatus {
 }
 
 model User {
+  monthlyLimit Int?
+  testCredit Int @default(0)
+  testBonus Int @default(0)
+  requests PanelEntry[]
+  adminMemo String?
+  blockReason String?
   storeSlug String? @unique
   vacation Boolean @default(false)
   muted String[] @default([])
@@ -172,6 +178,8 @@ model District {
 }
 
 model Category {
+  monthlyLimit Int?
+  durationDays Int?
   id          String     @id @default(uuid())
   name        String
   slug        String     @unique
@@ -499,4 +507,21 @@ model Team {
 model Daily {
   day String @id
   visits Int @default(0)
+}
+
+model PanelEntry {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  kind String
+  state String
+  amount Int @default(0)
+  bonus Int @default(0)
+  description String
+  actor String?
+  reference String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId,createdAt])
+  @@index([kind,state])
 }

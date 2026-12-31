@@ -27,6 +27,7 @@ export function useAction() {
     try {
       const row = await api<{ id?: string; count?: number }>(root + path, { method, body: JSON.stringify(body) });
       await client.invalidateQueries({ queryKey: ["market"] });
+      if(path.startsWith("/panel/decision"))await client.invalidateQueries({queryKey:["directory"]});
       push(row.count !== undefined ? row.count + " istifadəçiyə göndərildi" : "Əməliyyat tamamlandı");
       return row;
     } catch (e) {
@@ -309,6 +310,7 @@ export function AccountExtras() {
         <Link to="/destek">{t("Dəstək mərkəzi")} →</Link>
         <Link to="/magazalar">{t("Mağazalar")} →</Link>
       </div>
+      <MemberPanel/>
       <InstallHelp />
       <DevicePanel />
       <Teams own={store.data?.store} />
@@ -419,6 +421,7 @@ type Ticket = { id: string; subject: string; body: string; answer?: string; user
 export function Support({ admin = false }: { admin?: boolean }) {
   const { user } = useAuth();
   const { settings, reload } = useSettings();
+  const access=useQuery({queryKey:["admin-permissions",user?.id],enabled:admin,queryFn:()=>api<{canWrite:boolean;admin:boolean}>("/api/admin/permissions")});
   const rows = useData<{ items: Ticket[] }>(admin ? "/queue" : "/tickets");
   const { busy, act } = useAction();
   async function submit(e: FormEvent<HTMLFormElement>, path: string) {
@@ -521,7 +524,7 @@ export function Support({ admin = false }: { admin?: boolean }) {
           <h3 className="font-semibold">{row.subject}</h3>
           <p className="whitespace-pre-wrap">{row.body}</p>
           {row.answer && <p className="whitespace-pre-wrap rounded-xl bg-brand-50 p-3">{row.answer}</p>}
-          {admin && (
+          {admin && access.data?.canWrite && (
             <form className="space-y-2" onSubmit={(e) => submit(e, "/queue/" + row.id)}>
               <textarea
                 name="answer"
@@ -565,7 +568,7 @@ const sections = [
   ["popular", "Populyar elanlar"],
   ["recent", "Son baxdıqların"],
 ];
-function DevicePanel() {
+export function DevicePanel() {
   const { busy, act } = useAction();
   const { data } = useData<{
     pushKey?: string;
@@ -810,12 +813,6 @@ export function Access({ id }: { id: string }) {
     ["SUPER_ADMIN", "ADMIN"].includes(user?.role || ""),
   );
   if (!data) return null;
-  if (data.role === "MODERATOR" && user?.role === "SUPER_ADMIN")
-    return (
-      <Button disabled={busy} onClick={() => void act("/access/" + id, "PUT", { reviewOnly: !data.reviewOnly })}>
-        {data.reviewOnly ? "Moderasiya icazəsi ver" : "Yalnız baxış icazəsi ver"}
-      </Button>
-    );
   if (data.role !== "USER") return null;
   return (
     <form
@@ -912,4 +909,89 @@ function Operations() {
       ))}
     </details>
   );
+}
+
+type PanelEntry={id:string;kind:string;state:string;description:string;amount:number;bonus:number;createdAt:string;user?:{email:string;firstName:string;lastName:string}};
+type Rates=Record<string,number>;
+type MyPanel={testCredit:number;testBonus:number;storeName:string|null;items:PanelEntry[];plans:Rates;hasMore:boolean};
+const azn=(n:number)=>(n/100).toFixed(2)+" ₼";
+const labels:Record<string,string>={VIP:"VIP · 7 gün",PREMIUM:"Premium · 7 gün",BUMP:"Yuxarı çək · 1 dəfə",ADD:"Artım",BONUS:"Bonus",DEBIT:"Çıxarış",SERVICE:"Xidmət",CREDIT:"Balans",STORE:"Mağaza",PENDING:"Gözləyir",APPROVED:"Təsdiqlənib",DECLINED:"Rədd edilib"};
+function Entry({item}:{item:PanelEntry}){
+ return <div className="min-w-0 flex-1 break-words text-sm">
+  <strong>{labels[item.kind]} · {item.kind==="STORE"?item.description:azn(item.amount+item.bonus)}</strong>
+  {item.user&&<p>{item.user.firstName} {item.user.lastName} · {item.user.email}</p>}
+  {item.kind!=="STORE"&&<p>{item.description}</p>}
+  <p className="text-xs text-mist">{formatDate(item.createdAt)} · {labels[item.state]} · #{item.id.slice(0,8)}</p>
+ </div>
+}
+
+function MemberPanel(){
+ const {user}=useAuth(),{settings}=useSettings(),[page,setPage]=useState(1);
+ const {data,isError}=useData<MyPanel>("/panel/mine?page="+page,user?.role==="USER");
+ const {act,busy}=useAction();
+ if(user?.role!=="USER")return null;
+ if(!data)return <p>{isError?"Müraciətlər yüklənmədi":"Yüklənir…"}</p>;
+ return <section className="card space-y-4 p-4 text-sm">
+ {settings.staging&&<>
+ <div className="rounded-xl bg-brand-700 p-4 text-white">Sınaq balansı<strong className="my-1 block text-2xl">{azn(data.testCredit)}</strong>Bonus · {azn(data.testBonus)}<p className="mt-2 text-xs">Real ödəniş və pul çıxarışı yoxdur.</p></div>
+ <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void act("/panel/request","POST",{kind:"CREDIT",amount:Math.round(Number(new FormData(e.currentTarget).get("amount"))*100)})}}>
+ <input className="min-w-0 flex-1 rounded-xl border p-2" name="amount" type="number" min=".01" step=".01" max="1000" required placeholder="Məbləğ, AZN"/><Button disabled={busy}>Balans sorğusu</Button></form></>}
+ {!data.storeName&&<details><summary className="cursor-pointer font-semibold">Mağaza üçün müraciət et</summary>
+ <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();void act("/panel/request","POST",{kind:"STORE",name:new FormData(e.currentTarget).get("name")})}}>
+ <input name="name" className={inputClass} required minLength={2} maxLength={64} placeholder="Mağaza adı"/><Button disabled={busy}>Göndər</Button></form></details>}
+ <details><summary className="cursor-pointer font-semibold">Əməliyyatlar və müraciətlər</summary>
+ {data.items.map(item=><div className="border-b py-3" key={item.id}><Entry item={item}/></div>)}
+ {!data.items.length&&<p>Hələ əməliyyat yoxdur</p>}
+ <button disabled={page===1} onClick={()=>setPage(page-1)}>← Əvvəlki</button> · {page} · <button disabled={!data.hasMore} onClick={()=>setPage(page+1)}>Növbəti →</button>
+ </details></section>
+}
+export function Purchase({id}:{id:string}){
+ const {data}=useData<MyPanel>("/panel/mine?page=1"),client=useQueryClient(),{act,busy}=useAction();
+ if(!data)return null;
+ return <details className="py-2 text-sm"><summary className="cursor-pointer font-bold text-brand-700">Elanı tanıt · sınaq balansı</summary>
+ <p>Balans və bonus · {azn(data.testCredit+data.testBonus)}. Əvvəl bonus istifadə olunur.</p>
+ {Object.entries(data.plans).map(([plan,cost])=><button key={plan} type="button" className="mr-2 mt-2 rounded-lg bg-brand-50 p-2" disabled={busy} onClick={async()=>{
+ if(!confirm(labels[plan]+" · "+azn(cost)+" sınaq balansından tutulsun?"))return;
+ if(await act("/panel/buy","POST",{listingId:id,plan,cost,reference:crypto.randomUUID()}))await client.invalidateQueries({queryKey:["mine"]})
+ }}>{labels[plan]} · {azn(cost)}</button>)}</details>
+}
+
+export function Requests({stores=false}:{stores?:boolean}){
+ const {user}=useAuth(),{settings}=useSettings(),{busy,act}=useAction();
+ const [page,setPage]=useState(1),[pending,filter]=useState(true);
+ const allowed=stores?["ADMIN","SUPER_ADMIN"].includes(user?.role||""):settings.staging&&user?.role==="SUPER_ADMIN";
+ const {data,isError}=useData<{items:PanelEntry[];plans:Rates;count:number;totals:{kind:string;_sum:{amount:number;bonus:number}}[]}>("/panel/entries?type="+(stores?"STORE":"TEST")+"&pending="+Number(pending)+"&page="+page,!!allowed);
+ if(!allowed)return null;
+ if(!data)return <p>{isError?"Məlumat yüklənmədi":"Yüklənir…"}</p>;
+ const pages=Math.max(1,Math.ceil(data.count/30));
+ return <section className="space-y-4">
+ {!stores&&<>
+ <h1 className="text-2xl font-bold">Maliyyə · sınaq</h1><p>Real pul əməliyyatı aparılmır. Son 30 günün təsdiqlənmiş əməliyyatları</p>
+ <div className="flex flex-wrap gap-2">{data.totals.map(x=><div className="card p-4" key={x.kind}>{labels[x.kind]}<strong className="block">{azn(x._sum.amount+x._sum.bonus)}</strong></div>)}</div>
+ <details className="card p-4"><summary className="cursor-pointer font-bold">Paket qiymətləri</summary>
+ <form className="mt-3 grid gap-2 sm:grid-cols-3" onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);void act("/panel/rates","PUT",Object.fromEntries(Object.keys(data.plans).map(k=>[k,Math.round(Number(form.get(k))*100)])))}}>
+ {Object.entries(data.plans).map(([k,v])=><label key={k}>{labels[k]} · AZN<input className={inputClass} type="number" min=".01" step=".01" max="1000" required name={k} defaultValue={v/100}/></label>)}<Button disabled={busy}>Yadda saxla</Button></form></details>
+ <details className="card p-4"><summary className="cursor-pointer font-bold">Balans düzəlişi</summary>
+ <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget,f=new FormData(form);
+ if(confirm(String(f.get("email"))+" · "+labels[String(f.get("kind"))]+" · "+f.get("amount")+" AZN?")&&await act("/panel/adjust","POST",{email:f.get("email"),amount:Math.round(Number(f.get("amount"))*100),kind:f.get("kind"),description:f.get("description"),reference:crypto.randomUUID()}))form.reset()}}>
+ <input name="email" type="email" required placeholder="İstifadəçinin e-poçtu" className={inputClass}/><select name="kind" className={inputClass}><option value="ADD">Əlavə et</option><option value="BONUS">Bonus ver</option><option value="DEBIT">Balansdan sil</option></select>
+ <input name="amount" type="number" required min=".01" max="1000" step=".01" className={inputClass} placeholder="Məbləğ, AZN"/><input name="description" required minLength={3} maxLength={160} className={inputClass} placeholder="Səbəb"/><Button disabled={busy}>Təsdiqlə</Button></form></details></>}
+ <div className="card space-y-3 p-4"><h2 className="font-bold">{stores?"Mağaza müraciətləri":"Əməliyyatlar"} · {data.count}</h2>
+ <label className="text-sm"><input type="checkbox" checked={pending} onChange={e=>{filter(e.target.checked);setPage(1)}}/> Yalnız gözləyənlər</label>
+ {data.items.map(item=><div className="flex flex-wrap items-center gap-3 border-t py-3" key={item.id}><Entry item={item}/>
+ {item.state==="PENDING"&&[true,false].map(approve=><Button key={String(approve)} disabled={busy} variant={approve?"primary":"ghost"} onClick={async()=>{
+ if(confirm(approve?"Müraciət təsdiqlənsin?":"Müraciət rədd edilsin?")&&await act("/panel/decision/"+item.id,"POST",{approve}))setPage(1)
+ }}>{approve?"Təsdiqlə":"Rədd et"}</Button>)}</div>)}
+ {!data.items.length&&<p className="text-sm text-mist">Müraciət yoxdur</p>}
+ {pages>1&&<div><button disabled={page<=1} onClick={()=>setPage(page-1)}>←</button> {page} / {pages} <button disabled={page>=pages} onClick={()=>setPage(page+1)}>→</button></div>}</div>
+ </section>
+}
+export function ExtraStats(){
+ const {user}=useAuth();
+ const {data}=useData<{online:number;shops:number;requests:number;promos:number;cities:{name:string;count:number}[]}>("/panel/summary",user?.role==="ADMIN"||user?.role==="SUPER_ADMIN");
+ if(!data)return null;
+ return <section className="card space-y-3 p-4"><div className="flex flex-wrap gap-4 text-sm">
+ <strong>Son 5 dəqiqədə aktiv · {data.online}</strong><Link to="/admin/magazalar">Mağaza · {data.shops} / Müraciət · {data.requests}</Link>
+ <Link to="/admin/elanlar?requests=1">Tanıtım sorğuları · {data.promos}</Link></div>
+ <div className="flex flex-wrap gap-2"><strong>Aktiv elanlar</strong>{data.cities.map(c=><span className="rounded-lg bg-paper px-2 text-sm" key={c.name}>{c.name} · {c.count}</span>)}</div></section>
 }

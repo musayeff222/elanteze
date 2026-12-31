@@ -15,7 +15,9 @@ const AdminReportsPage = lazy(() => import("./admin/AdminPages").then(module => 
 const AdminReviewsPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminReviewsPage})));
 const AdminSettingsPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminSettingsPage})));
 const AdminUserDetailPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminUserDetailPage})));
-const AdminUsersPage = lazy(() => import("./admin/AdminPages").then(module => ({default:module.AdminUsersPage})));
+const Finance = lazy(() => import("./pages/Market").then(m=>({default:m.Requests})));
+const People = lazy(() => import("./admin/People").then(m=>({default:m.People})));
+const Security = lazy(() => import("./admin/People").then(m=>({default:m.Security})));
 import { Layout } from "./components/Layout";
 import { Seo } from "./components/Seo";
 import { FullSpinner } from "./components/ui";
@@ -81,7 +83,11 @@ export function App() {
       <Route path="admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
         <Route path="destek" element={<Support admin/>}/>
         <Route index element={<AdminDashboard />} />
-        <Route path="istifadeciler" element={<AdminUsersPage />} />
+        <Route path="istifadeciler" element={<People key="users" view="users"/>} />
+        <Route path="heyet" element={<People key="staff" view="staff"/>} />
+        <Route path="maliyye" element={<Finance/>} />
+        <Route path="magazalar" element={<People key="stores" view="stores"/>} />
+        <Route path="tehlukesizlik" element={<Security/>} />
         <Route path="istifadeciler/:id" element={<AdminUserDetailPage />} />
         <Route path="elanlar" element={<AdminListingsPage />} />
         <Route path="kateqoriyalar" element={<AdminCategoriesPage />} />

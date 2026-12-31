@@ -7,7 +7,7 @@ import { sendMail } from "../lib/mailer";
 import { hashPassword, phoneCode, randomToken, sha256, verifyPassword } from "../lib/password";
 import { prisma } from "../lib/prisma";
 import { normalizePhone, sanitizeText } from "../lib/text";
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../lib/tokens";
+import { verifyAccessToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "../lib/tokens";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { requireAuth } from "../middleware/auth";
 import { validate } from "../middleware/validate";
@@ -117,6 +117,7 @@ authRouter.post(
     if (!user || user.deletedAt) throw new HttpError(401, "E-poçt və ya şifrə yanlışdır");
     if (user.isBlocked || (user.suspendedUntil && user.suspendedUntil>new Date())) throw new HttpError(403, "Hesabınız bloklanıb");
     const ok = await verifyPassword(password, user.passwordHash);
+    if(user.role!=="USER")await prisma.auditLog.create({data:{actorId:ok?user.id:null,entity:"User",entityId:user.id,action:ok?"STAFF_LOGIN":"STAFF_LOGIN_FAILED"}});
     if (!ok) throw new HttpError(401, "E-poçt və ya şifrə yanlışdır");
     await loginSession(user,req,res);
     res.json({ message: "Giriş uğurludur", user: sessionUser(user) });
@@ -351,7 +352,11 @@ authRouter.patch(
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
     const ok = await verifyPassword(currentPassword, user.passwordHash);
     if (!ok) throw new HttpError(400, "Cari şifrə yanlışdır");
-    await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(newPassword) } });
+    const sid=verifyAccessToken(req.cookies.alver_access).sid;
+    await prisma.$transaction([
+      prisma.user.update({where:{id:user.id,passwordHash:user.passwordHash},data:{passwordHash:await hashPassword(newPassword),resetTokenExp:null,resetTokenHash:null}}),
+      prisma.refreshToken.updateMany({where:{userId:user.id,id:{not:sid}},data:{revoked:true}})
+    ]);
     res.json({ message: "Şifrə dəyişdirildi" });
   }),
 );

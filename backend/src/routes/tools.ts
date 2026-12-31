@@ -298,7 +298,7 @@ r.get(
   run(async (req, res) => {
     res.json(
       await db.user.findUnique({
-        where: { id: req.params.id },
+        where: { id: req.params.id,role:"USER" },
         select: { role: true, suspendedUntil: true, reviewOnly: true },
       }),
     );
@@ -309,14 +309,10 @@ r.put(
   admin,
   run(async (req, res) => {
     const id = req.params.id;
-    const { days, reviewOnly } = z
-      .object({ days: z.number().int().min(0).max(365).optional(), reviewOnly: z.boolean().optional() })
-      .parse(req.body);
-    const role = req.user!.role === "SUPER_ADMIN" ? ["USER" as const, "MODERATOR" as const] : ["USER" as const];
+    const { days }=z.object({days:z.number().int().min(0).max(365)}).strict().parse(req.body);
     const changed = await db.user.updateMany({
-      where: { id, role: { in: role } },
+      where: { id, role:"USER" },
       data: {
-        reviewOnly,
         suspendedUntil: days === undefined ? undefined : days ? new Date(Date.now() + days * 86400000) : null,
       },
     });
@@ -332,7 +328,7 @@ r.put(
       entity: "User",
       entityId: id,
       action: "ACCESS_UPDATE",
-      meta: { days, reviewOnly },
+      meta: { days },
     });
     res.json({ ok: true });
   }),
