@@ -59,27 +59,6 @@ function seedPassword(name: string, fallback: string): string {
 }
 
 async function main() {
-  // Run once for the existing test administrator, only in the staging preview.
-  if (process.env.STAGING_MODE !== "true" || process.env.VERCEL_ENV !== "preview" ||
-      process.env.VERCEL_GIT_COMMIT_REF !== "staging") throw new Error("Expected staging preview");
-  const secret = process.env.SEED_ADMIN_PASSWORD;
-  if (!secret || secret.length < 20) throw new Error("Missing staging admin secret");
-  const passwordHash = await hashPassword(secret);
-  await prisma.$transaction(async tx => {
-    const id = "88670ee5-b6d0-4e2b-9340-34c01c330d74";
-    if (await tx.auditLog.findUnique({ where: { id } })) return;
-    const admin = await tx.user.findFirstOrThrow({
-      where: { email: "admin@alver.az", role: "SUPER_ADMIN", deletedAt: null, isBlocked: false },
-      select: { id: true }
-    });
-    await tx.user.update({
-      where: { id: admin.id },
-      data: { passwordHash, resetTokenHash: null, resetTokenExp: null }
-    });
-    await tx.refreshToken.updateMany({ where: { userId: admin.id }, data: { revoked: true } });
-    await tx.auditLog.create({ data: { id, action: "STAGING_ADMIN_PASSWORD_ROTATED", entity: "User", entityId: admin.id } });
-  });
-  return;
   const demos: DemoListing[] = [
     { title: "iPhone 15 Pro 256GB Natural Titanium", description: "Az işlənib, batareya 96 faizdir. Qutu və orijinal kabeli var. Ciddi alıcılar yaza bilər.", price: 1890, condition: "LIKE_NEW", brand: "Apple", category: "telefon", subcategory: "iphone", city: "baki", seller: "resad@alver.az", views: 240, featured: true, color: colors[0] },
     { title: "Samsung Galaxy S23 128GB", description: "Ekranda cızıq yoxdur, həmişə şüşədə olub. İki nömrə dəstəkləyir.", price: 920, condition: "GOOD", brand: "Samsung", category: "telefon", subcategory: "samsung", city: "baki", seller: "resad@alver.az", views: 120, color: colors[1] },
