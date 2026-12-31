@@ -138,7 +138,9 @@ export async function createListing(
   const status: ListingStatus = !riskReason && settings.autoApproveListings === "true" && (user?.emailVerified || user?.phoneVerified) ? "ACTIVE" : "PENDING";
   return prisma.$transaction(async tx=>{
   const [account]=await tx.$queryRaw<{storeName:string|null;storeLimit:number|null;monthlyLimit:number|null}[]>`SELECT "storeName","storeLimit","monthlyLimit" FROM "User" WHERE id=${userId} FOR UPDATE`;
-  if(account?.storeName && account.storeLimit!==null && await tx.listing.count({where:{userId,createdAt:{gte:monthStart()}}})>=account.storeLimit)
+  const extra=process.env.STAGING_MODE==="true"&&account?.storeName&&account.storeLimit!==null&&
+    await tx.panelEntry.count({where:{userId,kind:"PASS",state:"APPROVED",createdAt:{gt:new Date(Date.now()-30*86400000)}}})?25:0;
+  if(account?.storeName && account.storeLimit!==null && await tx.listing.count({where:{userId,createdAt:{gte:monthStart()}}})>=account.storeLimit+extra)
     throw new HttpError(409,"Aylıq mağaza elan limiti dolub");
   if(account.monthlyLimit!==null && await tx.listing.count({where:{userId,createdAt:{gte:monthStart()}}})>=account.monthlyLimit)
     throw new HttpError(409,"Aylıq elan limiti dolub");
@@ -221,6 +223,7 @@ export async function queryListings(params: {
   page?: number;
   limit?: number;
   featured?: boolean;
+  tier?:"premium"|"recommended";
   userId?: string;
   status?: ListingStatus;
   sellerId?: string;
@@ -233,6 +236,10 @@ export async function queryListings(params: {
   };
   if (params.sellerId) where.userId = params.sellerId;
   if (params.featured) where.AND = [{OR:[{isFeatured:true},{promotion:{in:["VIP","PREMIUM"]},promotionUntil:{gt:new Date()}}]}];
+  const paidPremium:Prisma.ListingWhereInput={promotion:"PREMIUM",promotionUntil:{gt:new Date()}};
+  if(params.tier==="premium")where.AND=[paidPremium];
+  if(params.tier==="recommended")where.AND=[{OR:[{promotion:"VIP",promotionUntil:{gt:new Date()}},
+    {isFeatured:true,OR:[{promotion:null},{promotion:{not:"PREMIUM"}},{promotionUntil:null},{promotionUntil:{lte:new Date()}}]}]}];
   if (params.specs) where.AND=[...(Array.isArray(where.AND)?where.AND:[]),...Object.entries(params.specs).map(([key,value])=>({specs:{path:[key],equals:value}}))];
   if (params.condition) where.condition = params.condition;
   if (params.brand) where.brand = { contains: params.brand, mode: "insensitive" };

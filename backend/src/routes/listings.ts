@@ -198,6 +198,10 @@ listingRouter.delete(
     if (!listing || listing.status==="DELETED") throw new HttpError(404, "Elan tapılmadı");
     const isStaff = ["ADMIN", "SUPER_ADMIN"].includes(req.user!.role) ||
       (req.user!.role==="MODERATOR" && !await prisma.user.count({where:{id:req.user!.id,reviewOnly:true}}));
+    if(req.user!.role==="MODERATOR"){
+      const policy=await prisma.siteSetting.findUnique({where:{key:"moderator:"+req.user!.id}});
+      if(policy&&!JSON.parse(policy.value).remove)throw new HttpError(403,"Silmə icazəsi yoxdur");
+    }
     if (listing.userId !== req.user!.id && !isStaff) throw new HttpError(403, "Bu elanı silmək icazəniz yoxdur");
     await prisma.listing.update({ where: { id: listing.id }, data: { status: "DELETED" } });
     res.json({ message: "Elan silindi" });

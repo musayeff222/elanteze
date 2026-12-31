@@ -213,6 +213,14 @@ export function Attributes({
   filter?: boolean;
   change: (brand: string, s: Spec) => void;
 }) {
+  const suggestions:Record<string,string[]>={
+    RAM:["4 GB","8 GB","16 GB","24 GB","32 GB","64 GB","128 GB"],
+    SSD:["128 GB","256 GB","512 GB","1 TB","2 TB","4 TB"],
+    HDD:["500 GB","1 TB","2 TB"],Prosessor:["Intel Core i3","Intel Core i5","Intel Core i7","Intel Core i9","AMD Ryzen 5","AMD Ryzen 7","Apple M1","Apple M2","Apple M3","Apple M4"],
+    Videokart:["Intel UHD","Intel Iris Xe","AMD Radeon","NVIDIA GeForce RTX 3060","NVIDIA GeForce RTX 4060"],
+    "Mühərrik (L)":["1.0","1.2","1.4","1.5","1.6","1.8","2.0","2.5","3.0","3.5"],
+    "Otaq sayı":["1","2","3","4","5","6"]
+  };
   const models = config.models.filter((m) => m.brand === brand);
   const fields = fieldsFor(config, brand, specs);
   function update(b: string, s: Spec) {
@@ -271,6 +279,7 @@ export function Attributes({
           if (f.label === "Yaddaş") delete next.RAM;
           update(brand, next);
         };
+        if(!f.options.length&&suggestions[f.label])return <Picker key={f.label} label={f.label} items={suggestions[f.label]} value={value} free clear={filter||!f.required} onChange={set}/>;
         if (f.options.length > 10 || (filter && f.options.length > 0))
           return (
             <Picker

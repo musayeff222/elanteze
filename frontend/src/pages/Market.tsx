@@ -911,11 +911,11 @@ function Operations() {
   );
 }
 
-type PanelEntry={id:string;kind:string;state:string;description:string;amount:number;bonus:number;createdAt:string;user?:{email:string;firstName:string;lastName:string}};
+type PanelEntry={refunded?:boolean;id:string;kind:string;state:string;description:string;amount:number;bonus:number;createdAt:string;user?:{email:string;firstName:string;lastName:string}};
 type Rates=Record<string,number>;
-type MyPanel={testCredit:number;testBonus:number;storeName:string|null;items:PanelEntry[];plans:Rates;hasMore:boolean};
+type MyPanel={passUntil:string|null;storeLimit:number|null;testCredit:number;testBonus:number;storeName:string|null;items:PanelEntry[];plans:Rates;hasMore:boolean};
 const azn=(n:number)=>(n/100).toFixed(2)+" ₼";
-const labels:Record<string,string>={VIP:"VIP · 7 gün",PREMIUM:"Premium · 7 gün",BUMP:"Yuxarı çək · 1 dəfə",ADD:"Artım",BONUS:"Bonus",DEBIT:"Çıxarış",SERVICE:"Xidmət",CREDIT:"Balans",STORE:"Mağaza",PENDING:"Gözləyir",APPROVED:"Təsdiqlənib",DECLINED:"Rədd edilib"};
+const labels:Record<string,string>={CANCELLED:"Ləğv edilib",PASS:"Mağaza +25 · 30 gün",VOUCHER:"Kupon",READY:"İstifadəyə hazır",REFUND:"Geri qaytarma",VIP:"VIP · 7 gün",PREMIUM:"Premium · 7 gün",BUMP:"Yuxarı çək · 1 dəfə",ADD:"Artım",BONUS:"Bonus",DEBIT:"Çıxarış",SERVICE:"Xidmət",CREDIT:"Balans",STORE:"Mağaza",PENDING:"Gözləyir",APPROVED:"Təsdiqlənib",DECLINED:"Rədd edilib"};
 function Entry({item}:{item:PanelEntry}){
  return <div className="min-w-0 flex-1 break-words text-sm">
   <strong>{labels[item.kind]} · {item.kind==="STORE"?item.description:azn(item.amount+item.bonus)}</strong>
@@ -934,13 +934,17 @@ function MemberPanel(){
  return <section className="card space-y-4 p-4 text-sm">
  {settings.staging&&<>
  <div className="rounded-xl bg-brand-700 p-4 text-white">Sınaq balansı<strong className="my-1 block text-2xl">{azn(data.testCredit)}</strong>Bonus · {azn(data.testBonus)}<p className="mt-2 text-xs">Real ödəniş və pul çıxarışı yoxdur.</p></div>
+ {data.storeName&&data.storeLimit!=null&&<div className="rounded-xl border p-3">
+ <strong>Mağaza · aylıq limit {data.storeLimit+(data.passUntil?25:0)}</strong>
+ {data.passUntil?<p>Abunəlik {formatDate(data.passUntil)} tarixinədək aktivdir.</p>:<><p>30 gün ərzində aylıq mağaza limitinə 25 elan əlavə olunur. Digər limitlər qüvvədə qalır. Avtomatik yenilənmir.</p>
+ <Button disabled={busy} onClick={()=>{if(confirm("Sınaq balansından "+azn(data.plans.PASS)+" çıxılsın?"))void act("/panel/pass","POST",{cost:data.plans.PASS})}}>Abunə ol · {azn(data.plans.PASS)}</Button></>}</div>}
  <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void act("/panel/request","POST",{kind:"CREDIT",amount:Math.round(Number(new FormData(e.currentTarget).get("amount"))*100)})}}>
  <input className="min-w-0 flex-1 rounded-xl border p-2" name="amount" type="number" min=".01" step=".01" max="1000" required placeholder="Məbləğ, AZN"/><Button disabled={busy}>Balans sorğusu</Button></form></>}
  {!data.storeName&&<details><summary className="cursor-pointer font-semibold">Mağaza üçün müraciət et</summary>
  <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();void act("/panel/request","POST",{kind:"STORE",name:new FormData(e.currentTarget).get("name")})}}>
  <input name="name" className={inputClass} required minLength={2} maxLength={64} placeholder="Mağaza adı"/><Button disabled={busy}>Göndər</Button></form></details>}
  <details><summary className="cursor-pointer font-semibold">Əməliyyatlar və müraciətlər</summary>
- {data.items.map(item=><div className="border-b py-3" key={item.id}><Entry item={item}/></div>)}
+ {data.items.map(item=><div className="border-b py-3" key={item.id}><Entry item={item}/>{settings.staging&&item.state==="READY"&&<Button disabled={busy} onClick={()=>void act("/panel/redeem/"+item.id,"POST")}>Kuponu aktivləşdir</Button>}</div>)}
  {!data.items.length&&<p>Hələ əməliyyat yoxdur</p>}
  <button disabled={page===1} onClick={()=>setPage(page-1)}>← Əvvəlki</button> · {page} · <button disabled={!data.hasMore} onClick={()=>setPage(page+1)}>Növbəti →</button>
  </details></section>
@@ -950,7 +954,7 @@ export function Purchase({id}:{id:string}){
  if(!data)return null;
  return <details className="py-2 text-sm"><summary className="cursor-pointer font-bold text-brand-700">Elanı tanıt · sınaq balansı</summary>
  <p>Balans və bonus · {azn(data.testCredit+data.testBonus)}. Əvvəl bonus istifadə olunur.</p>
- {Object.entries(data.plans).map(([plan,cost])=><button key={plan} type="button" className="mr-2 mt-2 rounded-lg bg-brand-50 p-2" disabled={busy} onClick={async()=>{
+ {Object.entries(data.plans).filter(([k])=>k!=="PASS").map(([plan,cost])=><button key={plan} type="button" className="mr-2 mt-2 rounded-lg bg-brand-50 p-2" disabled={busy} onClick={async()=>{
  if(!confirm(labels[plan]+" · "+azn(cost)+" sınaq balansından tutulsun?"))return;
  if(await act("/panel/buy","POST",{listingId:id,plan,cost,reference:crypto.randomUUID()}))await client.invalidateQueries({queryKey:["mine"]})
  }}>{labels[plan]} · {azn(cost)}</button>)}</details>
@@ -968,6 +972,12 @@ export function Requests({stores=false}:{stores?:boolean}){
  {!stores&&<>
  <h1 className="text-2xl font-bold">Maliyyə · sınaq</h1><p>Real pul əməliyyatı aparılmır. Son 30 günün təsdiqlənmiş əməliyyatları</p>
  <div className="flex flex-wrap gap-2">{data.totals.map(x=><div className="card p-4" key={x.kind}>{labels[x.kind]}<strong className="block">{azn(x._sum.amount+x._sum.bonus)}</strong></div>)}</div>
+ <DailyReport/>
+ <details className="card p-4"><summary className="cursor-pointer font-bold">Şəxsi bonus kuponu</summary>
+ <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget,f=new FormData(form);if(await act("/panel/voucher","POST",{title:f.get("title"),email:f.get("email"),amount:Math.round(Number(f.get("amount"))*100)}))form.reset()}}>
+ <input required name="title" placeholder="Kampaniyanın adı" className={inputClass} minLength={2} maxLength={60}/>
+ <input required name="email" type="email" placeholder="İstifadəçinin e-poçtu" className={inputClass}/>
+ <input required name="amount" type="number" min=".01" step=".01" max="1000" placeholder="Bonus, AZN" className={inputClass}/><Button disabled={busy}>Kupon göndər</Button></form></details>
  <details className="card p-4"><summary className="cursor-pointer font-bold">Paket qiymətləri</summary>
  <form className="mt-3 grid gap-2 sm:grid-cols-3" onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);void act("/panel/rates","PUT",Object.fromEntries(Object.keys(data.plans).map(k=>[k,Math.round(Number(form.get(k))*100)])))}}>
  {Object.entries(data.plans).map(([k,v])=><label key={k}>{labels[k]} · AZN<input className={inputClass} type="number" min=".01" step=".01" max="1000" required name={k} defaultValue={v/100}/></label>)}<Button disabled={busy}>Yadda saxla</Button></form></details>
@@ -979,6 +989,7 @@ export function Requests({stores=false}:{stores?:boolean}){
  <div className="card space-y-3 p-4"><h2 className="font-bold">{stores?"Mağaza müraciətləri":"Əməliyyatlar"} · {data.count}</h2>
  <label className="text-sm"><input type="checkbox" checked={pending} onChange={e=>{filter(e.target.checked);setPage(1)}}/> Yalnız gözləyənlər</label>
  {data.items.map(item=><div className="flex flex-wrap items-center gap-3 border-t py-3" key={item.id}><Entry item={item}/>
+ {item.refunded?<span>Qaytarılıb</span>:["PASS","SERVICE"].includes(item.kind)&&<Button disabled={busy} variant="ghost" onClick={()=>{const reason=prompt("Sınaq vəsaitini tam qaytarmaq üçün səbəbi yazın. Aktiv paket ləğv ediləcək. Birdəfəlik irəli çəkmə geri alınmır.");if(reason)void act("/panel/refund/"+item.id,"POST",{reason})}}>Geri qaytar</Button>}
  {item.state==="PENDING"&&[true,false].map(approve=><Button key={String(approve)} disabled={busy} variant={approve?"primary":"ghost"} onClick={async()=>{
  if(confirm(approve?"Müraciət təsdiqlənsin?":"Müraciət rədd edilsin?")&&await act("/panel/decision/"+item.id,"POST",{approve}))setPage(1)
  }}>{approve?"Təsdiqlə":"Rədd et"}</Button>)}</div>)}
@@ -994,4 +1005,29 @@ export function ExtraStats(){
  <strong>Son 5 dəqiqədə aktiv · {data.online}</strong><Link to="/admin/magazalar">Mağaza · {data.shops} / Müraciət · {data.requests}</Link>
  <Link to="/admin/elanlar?requests=1">Tanıtım sorğuları · {data.promos}</Link></div>
  <div className="flex flex-wrap gap-2"><strong>Aktiv elanlar</strong>{data.cities.map(c=><span className="rounded-lg bg-paper px-2 text-sm" key={c.name}>{c.name} · {c.count}</span>)}</div></section>
+}
+
+type Day={day:string;credit:number;bonus:number;refund:number};
+function DailyReport(){
+ const {data,isError}=useData<{days:Day[]}>("/panel/daily");
+ const [monthly,setMonthly]=useState(false);
+ if(!data)return <p>{isError?"Hesabat alınmadı":"Yüklənir…"}</p>;
+ const grouped=new Map<string,Day>();
+ for(const d of data.days){
+  const day=monthly?d.day.slice(0,7):d.day;
+  const row=grouped.get(day)||{day,credit:0,bonus:0,refund:0};
+  row.credit+=d.credit;row.bonus+=d.bonus;row.refund+=d.refund;grouped.set(day,row);
+ }
+ const rows=[...grouped.values()];
+ const headers=["Tarix","Balans","Bonus","Qaytarma","Xalis"];
+ function exportData(){
+  const csv=[headers,...rows.map(d=>[d.day,...[d.credit,d.bonus,d.refund,d.credit+d.bonus-d.refund].map(v=>(v/100).toFixed(2))])].map(r=>r.join(";")).join("\r\n");
+  const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="sinaq-"+(monthly?"ay":"gun")+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ return <section className="card min-w-0 space-y-3 p-4 text-sm">
+ <h2 className="font-bold">Xidmət satışı · son 12 ay · sınaq AZN</h2>
+ <div className="flex flex-wrap justify-between gap-3"><label><input type="checkbox" checked={monthly} onChange={e=>setMonthly(e.target.checked)}/> Aylar üzrə</label><button onClick={exportData} disabled={!rows.length} className="font-bold text-brand-700">Excel üçün CSV ↓</button></div>
+ {!rows.length?<p>Satış yoxdur</p>:<div className="max-h-72 overflow-auto"><table className="w-full whitespace-nowrap text-right"><thead><tr>{headers.map(h=><th className="p-2" key={h}>{h}</th>)}</tr></thead><tbody>{rows.map(d=><tr className="border-t" key={d.day}><td className="p-2">{d.day}</td>{[d.credit,d.bonus,d.refund,d.credit+d.bonus-d.refund].map((v,i)=><td className="p-2" key={i}>{(v/100).toFixed(2)}</td>)}</tr>)}</tbody></table></div>}
+ </section>
 }

@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
 };
 
 export async function getSettings(): Promise<Record<string, string>> {
-  const rows = await prisma.siteSetting.findMany();
+  const rows = await prisma.siteSetting.findMany({where:{NOT:{key:{startsWith:"moderator:"}}}});
   const settings = { ...DEFAULT_SETTINGS };
   for (const row of rows) settings[row.key] = row.value;
   return settings;

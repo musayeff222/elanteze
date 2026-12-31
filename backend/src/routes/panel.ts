@@ -8,11 +8,11 @@ import { publicListing } from "../services/visibility";
 
 export const panel=Router();
 const admins=requireRole("ADMIN","SUPER_ADMIN"), owner=requireRole("SUPER_ADMIN");
-const prices=z.object({VIP:z.number().int().positive().max(100000),PREMIUM:z.number().int().positive().max(100000),BUMP:z.number().int().positive().max(100000)});
+const prices=z.object({PASS:z.number().int().positive().max(100000).default(1500),VIP:z.number().int().positive().max(100000),PREMIUM:z.number().int().positive().max(100000),BUMP:z.number().int().positive().max(100000)});
 const key="demoPrices";
 async function rates(){
  const row=await db.siteSetting.findUnique({where:{key}});
- return row?prices.parse(JSON.parse(row.value)):{VIP:500,PREMIUM:1000,BUMP:50};
+ return row?prices.parse(JSON.parse(row.value)):{PASS:1500,VIP:500,PREMIUM:1000,BUMP:50};
 }
 function demo(){
  if(process.env.STAGING_MODE!=="true")throw new HttpError(403,"Yalnız sınaq mühitində mümkündür");
@@ -31,10 +31,10 @@ panel.get("/summary",admins,run(async(_req,res)=>{
 }));
 panel.get("/mine",run(async(req,res)=>{
  const userId=req.user!.id;
- const [user,items,plans]=await Promise.all([
-  db.user.findUniqueOrThrow({where:{id:userId},select:{testCredit:true,testBonus:true,storeName:true}}),
-  db.panelEntry.findMany({where:{userId},orderBy:{createdAt:"desc"},take:21,skip:(page(req.query.page)-1)*20,select:{id:true,kind:true,state:true,amount:true,bonus:true,description:true,createdAt:true}}),rates()]);
- res.json({...user,items:items.slice(0,20),hasMore:items.length>20,plans});
+ const [user,items,plans,pass]=await Promise.all([
+  db.user.findUniqueOrThrow({where:{id:userId},select:{testCredit:true,testBonus:true,storeName:true,storeLimit:true}}),
+  db.panelEntry.findMany({where:{userId},orderBy:{createdAt:"desc"},take:21,skip:(page(req.query.page)-1)*20,select:{id:true,kind:true,state:true,amount:true,bonus:true,description:true,createdAt:true}}),rates(),db.panelEntry.findFirst({where:{userId,kind:"PASS",state:"APPROVED",createdAt:{gt:new Date(Date.now()-30*86400000)}},orderBy:{createdAt:"desc"}})]);
+ res.json({...user,passUntil:pass?new Date(+pass.createdAt+30*86400000):null,items:items.slice(0,20),hasMore:items.length>20,plans});
 }));
 panel.post("/request",requireRole("USER"),run(async(req,res)=>{
  const data=z.discriminatedUnion("kind",[z.object({kind:z.literal("STORE"),name:z.string().trim().min(2).max(64)}),z.object({kind:z.literal("CREDIT"),amount})]).parse(req.body);
@@ -52,8 +52,9 @@ panel.get("/entries",admins,run(async(req,res)=>{
  const [items,count,plans]=await Promise.all([
  db.panelEntry.findMany({where,orderBy:[{createdAt:"desc"},{id:"desc"}],take:30,skip:(page(req.query.page)-1)*30,
  include:{user:{select:{firstName:true,lastName:true,email:true}}}}),db.panelEntry.count({where}),rates()]);
- const totals=store?null:await db.panelEntry.groupBy({by:["kind"],where:{state:"APPROVED",kind:{not:"STORE"},createdAt:{gte:new Date(Date.now()-30*86400000)}},_sum:{amount:true,bonus:true}});
- res.json({items,count,plans,totals});
+ const totals=store?null:await db.panelEntry.groupBy({by:["kind"],where:{state:{in:["APPROVED","CANCELLED"]},kind:{not:"STORE"},createdAt:{gte:new Date(Date.now()-30*86400000)}},_sum:{amount:true,bonus:true}});
+ const refunds=store?[]:await db.panelEntry.findMany({where:{kind:"REFUND",reference:{in:items.map(i=>"refund:"+i.id)}},select:{reference:true}});
+ res.json({items:items.map(i=>({...i,refunded:refunds.some(r=>r.reference==="refund:"+i.id)})),count,plans,totals});
 }));
 panel.post("/decision/:id",admins,run(async(req,res)=>{
  const {approve}=z.object({approve:z.boolean()}).parse(req.body);
@@ -112,7 +113,78 @@ panel.post("/buy",requireRole("USER"),run(async(req,res)=>{
     ...(bump?{}:{expiresAt:{gte:end},OR:[{promotionUntil:null},{promotionUntil:{lte:now}}]})},
     data:bump?{bumpedAt:now}:{promotion:v.plan,promotionUntil:end}});
   if(!listing.count)throw new HttpError(409,"Aktiv paketi, gözləyən sorğunu və elanın bitmə tarixini yoxlayın. Paket üçün 7 gün qalmalıdır.");
-  await tx.panelEntry.create({data:{userId,kind:"SERVICE",reference:v.reference,state:"APPROVED",amount:-credit,bonus:-bonus,description:v.plan+" · "+v.listingId}});
+  const payment=await tx.panelEntry.create({data:{userId,kind:"SERVICE",reference:v.reference,state:"APPROVED",amount:-credit,bonus:-bonus,description:v.plan+" · "+v.listingId}});
+  await tx.auditLog.create({data:{actorId:userId,entity:"PanelEntry",entityId:payment.id,action:"PURCHASE",meta:{until:end.toISOString()}}});
  });
  res.json({message:"Sınaq paketi aktivləşdi"});
+}));
+
+panel.post("/voucher",owner,run(async(req,res)=>{
+ demo();
+ const v=z.object({email:z.string().email(),amount,title:z.string().trim().min(2).max(60)}).parse(req.body);
+ const user=await db.user.findFirst({where:{role:"USER",email:v.email.toLowerCase(),deletedAt:null,isBlocked:false}});
+ if(!user)throw new HttpError(404,"Hesab tapılmadı");
+ await db.$transaction(async tx=>{
+  const item=await tx.panelEntry.create({data:{userId:user.id,kind:"VOUCHER",state:"READY",bonus:v.amount,actor:req.user!.id,description:v.title}});
+  await tx.auditLog.create({data:{actorId:req.user!.id,entity:"PanelEntry",entityId:item.id,action:"VOUCHER_ISSUED",meta:{amount:v.amount}}});
+ });
+ res.json({message:"Kupon göndərildi"});
+}));
+panel.post("/redeem/:id",requireRole("USER"),run(async(req,res)=>{
+ demo();
+ const userId=req.user!.id;
+ await db.$transaction(async tx=>{
+  const claim=await tx.panelEntry.updateMany({where:{id:req.params.id,userId,kind:"VOUCHER",state:"READY"},data:{state:"APPROVED"}});
+  if(!claim.count)throw new HttpError(409,"Kupon aktiv deyil");
+  const voucher=await tx.panelEntry.findUniqueOrThrow({where:{id:req.params.id}});
+  await tx.user.update({where:{id:userId,role:"USER"},data:{testBonus:{increment:voucher.bonus}}});
+ });
+ res.json({message:"Bonus əlavə edildi"});
+}));
+panel.post("/refund/:id",owner,run(async(req,res)=>{
+ demo();
+ const reason=z.string().trim().min(3).max(150).parse(req.body.reason);
+ await db.$transaction(async tx=>{
+  const item=await tx.panelEntry.findFirst({where:{id:req.params.id,kind:{in:["SERVICE","PASS"]},state:"APPROVED"}});
+  if(!item)throw new HttpError(409,"Əməliyyat qaytarıla bilməz");
+  const {userId}=item;
+  const claim=await tx.panelEntry.createMany({skipDuplicates:true,data:[{kind:"REFUND",state:"APPROVED",userId,actor:req.user!.id,
+    reference:"refund:"+item.id,description:"#"+item.id.slice(0,8)+" · "+reason,amount:-item.amount,bonus:-item.bonus}]});
+  if(!claim.count)throw new HttpError(409,"Artıq qaytarılıb");
+  await tx.user.update({where:{id:userId},data:{testCredit:{increment:-item.amount},testBonus:{increment:-item.bonus}}});
+  if(item.kind==="PASS")await tx.panelEntry.update({where:{id:item.id},data:{state:"CANCELLED"}});
+  else{
+   const [plan,id]=item.description.split(" · ");
+   const event=await tx.auditLog.findFirst({where:{entity:"PanelEntry",entityId:item.id,action:"PURCHASE"}});
+   const until=(event?.meta as {until?:string}|null)?.until;
+   if(id&&until&&plan!=="BUMP")await tx.listing.updateMany({where:{id,userId,promotion:plan,promotionUntil:new Date(until)},data:{promotion:null,promotionUntil:null}});
+  }
+  await tx.auditLog.create({data:{actorId:req.user!.id,entity:"PanelEntry",entityId:item.id,action:"REFUND",meta:{reason}}});
+ });
+ res.json({message:"Sınaq vəsaiti geri qaytarıldı"});
+}));
+panel.post("/pass",requireRole("USER"),run(async(req,res)=>{
+ demo();
+ const userId=req.user!.id;
+ const cost=z.number().int().parse(req.body.cost);
+ if(cost!== (await rates()).PASS)throw new HttpError(409,"Qiymət dəyişib");
+ await db.$transaction(async tx=>{
+  const debit=await tx.user.updateMany({where:{id:userId,role:"USER",storeName:{not:null},storeLimit:{not:null},testCredit:{gte:cost}},data:{testCredit:{decrement:cost}}});
+  if(!debit.count)throw new HttpError(409,"Mağaza limitini və sınaq balansını yoxlayın");
+  if(await tx.panelEntry.count({where:{userId,kind:"PASS",state:"APPROVED",createdAt:{gt:new Date(Date.now()-30*86400000)}}}))throw new HttpError(409,"Abunəlik aktivdir");
+  await tx.panelEntry.create({data:{userId,kind:"PASS",state:"APPROVED",amount:-cost,description:"30 gün · aylıq mağaza limitinə +25 elan"}});
+ });
+ res.json({message:"Abunəlik aktivləşdi"});
+}));
+panel.get("/daily",owner,run(async(_req,res)=>{
+ demo();
+ const days=await db.$queryRaw<{day:string;credit:number;bonus:number;refund:number}[]>`
+ SELECT to_char("createdAt"+interval '4 hours','YYYY-MM-DD') AS day,
+ COALESCE(SUM(-amount) FILTER (WHERE kind!='REFUND'),0)::float8 AS credit,
+ COALESCE(SUM(-bonus) FILTER (WHERE kind!='REFUND'),0)::float8 AS bonus,
+ COALESCE(SUM(amount+bonus) FILTER (WHERE kind='REFUND'),0)::float8 AS refund
+ FROM "PanelEntry" WHERE kind IN ('PASS','SERVICE','REFUND') AND state IN ('APPROVED','CANCELLED')
+ AND "createdAt">=date_trunc('month',now() AT TIME ZONE 'UTC'+interval '4 hours')-interval '11 months 4 hours'
+ GROUP BY 1 ORDER BY 1 DESC`;
+ res.json({days});
 }));

@@ -9,11 +9,12 @@ import {Role,User} from "../types";
 import {DevicePanel,Requests} from "../pages/Market";
 import {Button,inputClass} from "../components/ui";
 
-type Person=User & {email:string;role:Role;reviewOnly:boolean;storePlan:string;storeLimit:number|null;lastSeenAt:string;_count?:{listings:number}};
+type Policy={reports:boolean;remove:boolean};
+type Person=User & {policy?:Policy;email:string;role:Role;reviewOnly:boolean;storePlan:string;storeLimit:number|null;lastSeenAt:string;_count?:{listings:number}};
 const roles:Role[]=["MODERATOR","ADMIN","SUPER_ADMIN"];
 export function usePermissions(){
  const {user}=useAuth();
- return useQuery({queryKey:["admin-permissions",user?.id],queryFn:()=>api<{canWrite:boolean;admin:boolean}>("/api/admin/permissions")}).data;
+ return useQuery({queryKey:["admin-permissions",user?.id],queryFn:()=>api<{canWrite:boolean;admin:boolean;policy:Policy}>("/api/admin/permissions")}).data;
 }
 function exportPage(items:Person[]){
  const data=[["Ad","Soyad","Mağaza","Elanlar","Status"],...items.map(p=>[p.firstName,p.lastName,p.storeName||"",String(p._count?.listings||0),p.isBlocked?"Blok":"Aktiv"])];
@@ -40,7 +41,7 @@ export function People({view}:{view:"users"|"stores"|"staff"}){
    if(busy||!confirm(email+" → "+roleLabel[role]+"\nAktiv sessiyalar bağlanacaq. Təsdiqləyirsiniz?"))return;
    setBusy(true);
    try{
-    const r=await api<{message:string}>("/api/admin/staff",{method:"POST",body:JSON.stringify({email,previous:target?.role||"USER",role,reviewOnly:f.has("reviewOnly")})});
+    const r=await api<{message:string}>("/api/admin/staff",{method:"POST",body:JSON.stringify({email,previous:target?.role||"USER",role,policy:{reports:f.has("reports"),remove:f.has("remove")},reviewOnly:f.has("reviewOnly")})});
     push(r.message);edit(null);search("");setPage(1);
     await cache.invalidateQueries({queryKey:["directory"]});
     await cache.invalidateQueries({queryKey:["admin-stats"]});
@@ -60,6 +61,10 @@ export function People({view}:{view:"users"|"stores"|"staff"}){
     {target.id&&<option value="USER">Heyətdən çıxar</option>}
    </select></label>
    <label><input type="checkbox" name="reviewOnly" defaultChecked={target.reviewOnly??true}/> Moderator üçün yalnız baxış</label>
+   <fieldset className="space-y-2"><legend className="font-medium">Moderatorun əlavə icazələri</legend>
+   <label className="block"><input name="reports" type="checkbox" defaultChecked={target.policy?.reports??true}/> Şikayətləri idarə et</label>
+   <label className="block"><input name="remove" type="checkbox" defaultChecked={target.policy?.remove??!!target.id}/> Elanları sil</label>
+   <small>Yalnız baxış seçildikdə heç bir dəyişiklik mümkün deyil.</small></fieldset>
    <p className="text-sm text-mist">Yeni əməkdaşın təsdiqlənmiş e-poçtu olan şəxsi hesabı olmalıdır. Baş admin bütün rolları idarə edir.</p>
    <div className="flex gap-3"><Button disabled={busy}>Yadda saxla</Button><button type="button" disabled={busy} onClick={()=>edit(null)}>Ləğv et</button></div>
   </form>}

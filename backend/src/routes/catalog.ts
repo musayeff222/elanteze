@@ -111,10 +111,11 @@ catalogRouter.get(
     const day=new Date(Date.now()+14400000).toISOString().slice(0,10);
     const home=await prisma.siteSetting.findUnique({where:{key:"homeHidden"}});
     await prisma.daily.upsert({where:{day},update:{visits:{increment:1}},create:{day,visits:1}});
-    const [latest, popular, recommended, cityListings, cities, categories] = await Promise.all([
+    const [latest, popular, recommended, premium, cityListings, cities, categories] = await Promise.all([
       queryListings({ limit: 8, sort: "newest", userId: viewer, city }),
       queryListings({ limit: 8, sort: "views", userId: viewer }),
-      queryListings({ limit: 8, featured: true, userId: viewer }),
+      queryListings({ limit: 8, featured: true, tier:"recommended", userId: viewer }),
+      queryListings({limit:8,featured:true,tier:"premium",userId:viewer}),
       city ? queryListings({ limit: 8, city, userId: viewer, sort: "newest" }) : Promise.resolve(null),
       prisma.city.findMany({
         orderBy: { sortOrder: "asc" },
@@ -130,7 +131,8 @@ catalogRouter.get(
       hidden:home?.value.split(",")||[],
       latest: latest.items,
       popular: popular.items,
-      recommended: recommended.items.length ? recommended.items : latest.items,
+      premium:premium.items,
+      recommended: recommended.items.length ? recommended.items : latest.items.filter(i=>i.promotion!=="PREMIUM"),
       cityListings: cityListings?.items || [],
       cities: cities.map((item) => ({ id: item.id, name: item.name, slug: item.slug, count: item._count.listings })),
       categories: categories.map((item) => ({ ...item, count: item._count.listings })),

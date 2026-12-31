@@ -90,6 +90,9 @@ market.get(
     const used = store
       ? await prisma.listing.count({ where: { userId: id, createdAt: { gte: monthStart() } } })
       : 0;
+    if(store&&store.storeLimit!==null&&process.env.STAGING_MODE==="true"&&
+      await prisma.panelEntry.count({where:{userId:id,kind:"PASS",state:"APPROVED",createdAt:{gt:new Date(Date.now()-30*86400000)}}}))
+      store.storeLimit+=25;
     res.json({ store, used });
   }),
 );

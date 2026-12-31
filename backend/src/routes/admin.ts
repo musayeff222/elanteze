@@ -1,3 +1,4 @@
+import {publicListing} from "../services/visibility";
 import { z } from "zod";
 import {getIo} from "../lib/socketHub";
 import { ListingStatus, Prisma, Role } from "@prisma/client";
@@ -20,7 +21,28 @@ export const adminRouter = Router();
 adminRouter.use(requireAuth, requireRole("MODERATOR", "ADMIN", "SUPER_ADMIN"));
 adminRouter.use(asyncHandler(async(req,res,next)=>{
   if(req.user?.role==="MODERATOR" && !["GET","HEAD"].includes(req.method) && await prisma.user.count({where:{id:req.user.id,reviewOnly:true}})) throw new HttpError(403,"Yalnız baxış icazəsi");
+  if(req.user?.role==="MODERATOR"&& !["GET","HEAD"].includes(req.method)){
+    const policy=await moderatorPolicy(req.user.id);
+    if((req.path.startsWith("/reports/")&&!policy.reports)||(req.method==="DELETE"&&!policy.remove))
+      throw new HttpError(403,"Bu əməliyyat üçün icazə yoxdur");
+  }
   next();
+}));
+const policySchema=z.object({reports:z.boolean(),remove:z.boolean()});
+async function moderatorPolicy(id:string){
+ const row=await prisma.siteSetting.findUnique({where:{key:"moderator:"+id}});
+ return row?policySchema.parse(JSON.parse(row.value)):{reports:true,remove:true};
+}
+adminRouter.get("/operations-check",requireRole("ADMIN","SUPER_ADMIN"),asyncHandler(async(req,res)=>{
+ const [backup,risks]=await Promise.all([
+  prisma.auditLog.findFirst({where:{entity:"Backup",action:"BACKUP_OK"},orderBy:{createdAt:"desc"},select:{createdAt:true}}),
+  prisma.listing.groupBy({by:["userId"],where:{riskReason:{not:null},status:{in:["PENDING","ACTIVE"]},user:{role:"USER",deletedAt:null}},_count:{id:true},orderBy:{_count:{id:"desc"}},take:10})
+ ]);
+ const accounts=await prisma.user.findMany({where:{id:{in:risks.map(i=>i.userId)}},select:{id:true,firstName:true,lastName:true}});
+ res.json({backup:backup?.createdAt??null,risks:risks.map(i=>({user:accounts.find(a=>a.id===i.userId),count:i._count.id})),
+  checks:{SMTP:!!(config.smtp.host&&config.smtp.user&&config.smtp.pass),SMS:!!(process.env.SMS_GATEWAY_URL?.startsWith("https://")&&process.env.SMS_GATEWAY_TOKEN),
+    Google:!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),Cron:!!process.env.CRON_SECRET,
+    Push:!!(process.env.VAPID_PRIVATE_KEY&&process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_SUBJECT)}});
 }));
 
 const pageOf = (v: unknown) => Math.min(100000, Math.max(1, parseInt(String(v),10)||1));
@@ -42,7 +64,7 @@ adminRouter.put("/limits/:id",requireRole("SUPER_ADMIN","ADMIN"),asyncHandler(as
 const staffOnly = requireRole("SUPER_ADMIN");
 adminRouter.get("/permissions",asyncHandler(async(req,res)=>{
   const u=await prisma.user.findUniqueOrThrow({where:{id:req.user!.id},select:{role:true,reviewOnly:true}});
-  res.json({canWrite:u.role!=="MODERATOR"||!u.reviewOnly,admin:u.role!=="MODERATOR"});
+  res.json({policy:u.role==="MODERATOR"?await moderatorPolicy(req.user!.id):{reports:true,remove:true},canWrite:u.role!=="MODERATOR"||!u.reviewOnly,admin:u.role!=="MODERATOR"});
 }));
 
 adminRouter.get("/staff",staffOnly,asyncHandler(async(req,res)=>{
@@ -55,12 +77,13 @@ adminRouter.get("/staff",staffOnly,asyncHandler(async(req,res)=>{
     prisma.user.findMany({where,orderBy:[{role:"desc"},{id:"asc"}],take:20,skip:(page-1)*20,
       select:{id:true,firstName:true,lastName:true,email:true,role:true,reviewOnly:true,lastSeenAt:true,isBlocked:true}})
   ]);
-  res.json({items,total,pages:Math.max(1,Math.ceil(total/20))});
+  const policies=await prisma.siteSetting.findMany({where:{key:{in:items.map(i=>"moderator:"+i.id)}}});
+  res.json({items:items.map(i=>({...i,policy:JSON.parse(policies.find(p=>p.key==="moderator:"+i.id)?.value||"null")})),total,pages:Math.max(1,Math.ceil(total/20))});
 }));
 
 adminRouter.post("/staff",staffOnly,asyncHandler(async(req,res)=>{
   const input=z.object({email:z.string().trim().email(),role:z.enum(["USER","MODERATOR","ADMIN","SUPER_ADMIN"]),
-    previous:z.enum(["USER","MODERATOR","ADMIN","SUPER_ADMIN"]),reviewOnly:z.boolean().default(false)}).strict().parse(req.body);
+    previous:z.enum(["USER","MODERATOR","ADMIN","SUPER_ADMIN"]),policy:policySchema.optional(),reviewOnly:z.boolean().default(false)}).strict().parse(req.body);
   const changedId=await prisma.$transaction(async tx=>{
     const target=await tx.user.findFirst({where:{email:input.email.toLowerCase(),deletedAt:null}});
     if(!target || target.role!==input.previous) throw new HttpError(409,"Hesab tapılmadı və ya rol dəyişib");
@@ -69,13 +92,19 @@ adminRouter.post("/staff",staffOnly,asyncHandler(async(req,res)=>{
       throw new HttpError(409,"Girişi məhdud hesabdır");
     if(target.role==="USER" && (!target.emailVerified || target.storeName || input.role==="USER"))
       throw new HttpError(400,"Təsdiqlənmiş e-poçtu olan şəxsi hesab seçin");
+    const key="moderator:"+target.id;
+    if(input.role!=="MODERATOR")await tx.siteSetting.deleteMany({where:{key}});
+    else if(input.policy){
+      const value=JSON.stringify(input.policy);
+      await tx.siteSetting.upsert({where:{key},create:{key,value},update:{value}});
+    }
     const reviewOnly=input.role==="MODERATOR" && input.reviewOnly;
     const changed=await tx.user.updateMany({where:{id:target.id,role:input.previous,deletedAt:null},data:{role:input.role,reviewOnly}});
     if(!changed.count) throw new HttpError(409,"Səhifəni yeniləyin");
     if(!await tx.user.count({where:{role:"SUPER_ADMIN",isBlocked:false,deletedAt:null}})) throw new HttpError(409,"Baş admin qalmalıdır");
     await tx.refreshToken.updateMany({where:{userId:target.id},data:{revoked:true}});
     await tx.auditLog.create({data:{actorId:req.user!.id,entity:"User",entityId:target.id,action:"STAFF_ROLE",
-      meta:{previous:target.role,role:input.role,reviewOnly}}});
+      meta:{previous:target.role,role:input.role,reviewOnly,...input.policy}}});
     return target.id;
   },{isolationLevel:"Serializable"});
   getIo()?.in("user:"+changedId).disconnectSockets(true);
@@ -126,7 +155,7 @@ adminRouter.get(
       prisma.user.count({ where: { role:"USER", deletedAt: null } }),
       prisma.user.count({ where: { role:"USER", deletedAt: null, isBlocked: false, lastSeenAt: { gte: weekAgo } } }),
       prisma.listing.count({ where: { status: { not: "DELETED" } } }),
-      prisma.listing.count({ where: { status: "ACTIVE" } }),
+      prisma.listing.count({ where: publicListing() }),
       prisma.listing.count({ where: { status: "PENDING" } }),
       prisma.listing.count({ where: { status: "SOLD" } }),
       prisma.report.count({ where: { status: { in: ["OPEN", "REVIEWING"] } } }),
@@ -398,10 +427,12 @@ adminRouter.get(
       ];
     }
     const countedWhere: Prisma.ListingWhereInput = { ...where };
-    if (status) where.status = status;
+    if(status==="ACTIVE") Object.assign(where,publicListing());
+    else if(status) where.status=status;
+    else where.status={not:"DELETED"};
     const orderBy: Prisma.ListingOrderByWithRelationInput =
       sort === "price-asc" ? { price: "asc" } : sort === "price-desc" ? { price: "desc" } : sort === "views" ? { viewCount: "desc" } : { createdAt: "desc" };
-    const [total, rows, grouped] = await prisma.$transaction([
+    const [total, rows, grouped, active] = await prisma.$transaction([
       prisma.listing.count({ where }),
       prisma.listing.findMany({
         where,
@@ -414,12 +445,15 @@ adminRouter.get(
         take: limit,
       }),
       prisma.listing.groupBy({ by: ["status"], where: countedWhere, _count: { _all: true }, orderBy: { status: "asc" } }),
+      prisma.listing.count({where:{...countedWhere,...publicListing()}}),
     ]);
     const counts: Record<string, number> = {};
     for (const item of grouped) {
       const raw = item._count;
       counts[item.status] = raw && typeof raw === "object" ? raw._all || 0 : 0;
     }
+    counts.ALL=Object.entries(counts).reduce((sum,[k,n])=>sum+(k==="DELETED"?0:n),0);
+    counts.ACTIVE=active;
     res.json({
       items: rows.map((row) => ({
         ...serializeListing(row as ListingRecord, { showPhone: true, ownerView: true }),
@@ -481,54 +515,13 @@ adminRouter.post(
     }
     const reason = sanitizeText(String(req.body.reason || ""));
     if (action === "reject" && reason.length < 3) throw new HttpError(400, "Rədd səbəbini yazın");
-    const listings = await prisma.listing.findMany({ where: { id: { in: ids } } });
-    for (const listing of listings) {
-      if (action === "approve" || action === "restore") {
-        if(listing.status==="ACTIVE") continue;
-        const updated = await prisma.listing.update({
-          where: { id: listing.id, status:listing.status },
-          data: {
-            status: "ACTIVE", soldAt:null, selfHidden:false,
-            rejectionReason: null,
-            expiresAt: await listingEnd(listing.categoryId),
-            expiryNotified: false,
-          },
-        });
-        if (action === "approve") {
-          await notify({
-            userId: listing.userId,
-            type: "LISTING_APPROVED",
-            title: "Elan təsdiqləndi",
-            body: `${listing.title} elanı yayımlandı.`,
-            link: `/elan/${updated.slug}`,
-          });
-        }
-      } else if (action === "hide") {
-        await prisma.listing.update({ where: { id: listing.id }, data: { selfHidden:false, status: "HIDDEN" } });
-      } else if (action === "feature") {
-        await prisma.listing.update({ where: { id: listing.id }, data: { isFeatured: true } });
-      } else if (action === "unfeature") {
-        await prisma.listing.update({ where: { id: listing.id }, data: { isFeatured: false } });
-      } else if (action === "sold") {
-        await prisma.listing.update({ where: { id: listing.id }, data: { status: "SOLD", soldAt: new Date() } });
-      } else if (action === "reject") {
-        await prisma.listing.update({ where: { id: listing.id }, data: { status: "REJECTED", rejectionReason: reason } });
-        await notify({
-          userId: listing.userId,
-          type: "LISTING_REJECTED",
-          title: "Elan rədd edildi",
-          body: `${listing.title}: ${reason}`,
-          link: "/hesab",
-        });
-      }
+    const unique=z.array(z.string().uuid()).parse([...new Set(ids)]);
+    let changed=0;
+    for(const listing of await prisma.listing.findMany({where:{id:{in:unique}}})){
+      if(await moderate(listing,action,req.user!.id,reason,true))changed++;
     }
-    await audit({
-      actorId: req.user!.id,
-      action: "LISTING_BULK",
-      entity: "Listing",
-      meta: { action, count: listings.length },
-    });
-    res.json({ message: `${listings.length} elan yeniləndi` });
+    const skipped=unique.length-changed;
+    res.json({changed,skipped,message:changed?changed+" elan yeniləndi · "+skipped+" keçildi":"Dəyişiklik edilmədi"});
   }),
 );
 
@@ -557,99 +550,59 @@ adminRouter.post("/listings/:id/promotion",requireRole("ADMIN","SUPER_ADMIN"),as
   res.json({message:"Elanın tanıtımı yeniləndi"});
 }));
 
-adminRouter.post(
-  "/listings/:id/approve",
-  asyncHandler(async (req, res) => {
-    const listing = await listingOr404(req.params.id);
-    if(listing.status==="ACTIVE"){res.json({message:"Elan artıq aktivdir"});return;}
-    const updated = await prisma.listing.update({
-      where: { id: listing.id, status:listing.status },
-      data: {
-        status: "ACTIVE", soldAt:null, selfHidden:false,
-        rejectionReason: null,
-        expiresAt: await listingEnd(listing.categoryId),
-        expiryNotified: false,
-      },
-    });
-    await notify({
-      userId: listing.userId,
-      type: "LISTING_APPROVED",
-      title: "Elan təsdiqləndi",
-      body: `${listing.title} elanı yayımlandı.`,
-      link: `/elan/${updated.slug}`,
-    });
-    await audit({ actorId: req.user!.id, action: "LISTING_APPROVE", entity: "Listing", entityId: listing.id });
-    res.json({ message: "Elan təsdiqləndi" });
-  }),
-);
+async function moderate(item:Awaited<ReturnType<typeof listingOr404>>,action:string,actorId:string,reason="",bulk=false){
+  const {id,status}=item;
+  const data:Prisma.ListingUpdateManyMutationInput={};
+  if(action==="approve"&&status==="PENDING" || action==="restore"&&["HIDDEN","EXPIRED"].includes(status)){
+    Object.assign(data,{status:"ACTIVE",soldAt:null,selfHidden:false,rejectionReason:null,
+      expiresAt:await listingEnd(item.categoryId),expiryNotified:false});
+  }else if(action==="reject"&&["PENDING","ACTIVE"].includes(status)){
+    data.status="REJECTED";
+    data.rejectionReason=reason;
+  }else if(status==="ACTIVE"&&action==="hide"){
+    data.status="HIDDEN";
+    data.selfHidden=false;
+  }else if(status==="ACTIVE"&&action==="sold"){
+    data.status="SOLD";
+    data.soldAt=new Date();
+  }else if(status==="ACTIVE"&&["feature","unfeature"].includes(action)){
+    data.isFeatured=action==="feature";
+    if(item.isFeatured===data.isFeatured)return false;
+  }else return false;
 
-adminRouter.post(
-  "/listings/:id/reject",
-  validate(rejectSchema),
-  asyncHandler(async (req, res) => {
-    const listing = await listingOr404(req.params.id);
-    const reason = sanitizeText(req.body.reason as string);
-    await prisma.listing.update({ where: { id: listing.id }, data: { status: "REJECTED", rejectionReason: reason } });
-    await notify({
-      userId: listing.userId,
-      type: "LISTING_REJECTED",
-      title: "Elan rədd edildi",
-      body: `${listing.title}: ${reason}`,
-      link: "/hesab",
-    });
-    await audit({ actorId: req.user!.id, action: "LISTING_REJECT", entity: "Listing", entityId: listing.id, meta: { reason } });
-    res.json({ message: "Elan rədd edildi" });
-  }),
-);
+  const changed=await prisma.$transaction(async tx=>{
+    const result=await tx.listing.updateMany({where:{id,status,updatedAt:item.updatedAt},data});
+    if(!result.count)return false;
+    await tx.auditLog.create({data:{actorId,entity:"Listing",entityId:id,action:"LISTING_"+action.toUpperCase(),
+      meta:{bulk,reason,previous:status}}});
+    return true;
+  });
+  if(changed&&action==="approve") await notify({userId:item.userId,type:"LISTING_APPROVED",title:"Elan təsdiqləndi",body:item.title+" elanı yayımlandı.",link:"/elan/"+item.slug});
+  if(changed&&action==="reject") await notify({userId:item.userId,type:"LISTING_REJECTED",title:"Elan rədd edildi",body:item.title+": "+reason,link:"/hesab"});
+  return changed;
+}
 
-adminRouter.post(
-  "/listings/:id/hide",
-  asyncHandler(async (req, res) => {
-    await listingOr404(req.params.id);
-    await prisma.listing.update({ where: { id: req.params.id }, data: { selfHidden:false, status: "HIDDEN" } });
-    await audit({ actorId: req.user!.id, action: "LISTING_HIDE", entity: "Listing", entityId: req.params.id });
-    res.json({ message: "Elan gizlədildi" });
-  }),
-);
+for(const action of ["approve","reject","hide","sold","feature","restore"]){
+  adminRouter.post("/listings/:id/"+action,...(action==="reject"?[validate(rejectSchema)]:[]),asyncHandler(async(req,res)=>{
+    const item=await listingOr404(req.params.id);
+    if(action==="approve"&&item.status==="ACTIVE"){res.json({message:"Dəyişiklik edilmədi"});return;}
+    const op=action==="feature"&&item.isFeatured?"unfeature":action;
+    if(!await moderate(item,op,req.user!.id,action==="reject"?sanitizeText(req.body.reason):""))
+      throw new HttpError(409,"Elanın cari vəziyyəti bu əməliyyata uyğun deyil");
+    res.json({message:"Elan yeniləndi",isFeatured:op==="feature"});
+  }));
+}
 
-adminRouter.post(
-  "/listings/:id/restore",
-  asyncHandler(async (req, res) => {
-    const listing = await listingOr404(req.params.id);
-    if(listing.status==="ACTIVE"){res.json({message:"Elan artıq aktivdir"});return;}
-    await prisma.listing.update({
-      where: { id: listing.id, status:listing.status },
-      data: {
-        status: "ACTIVE", soldAt:null, selfHidden:false,
-        rejectionReason: null,
-        expiresAt: await listingEnd(listing.categoryId),
-        expiryNotified: false,
-      },
-    });
-    await audit({ actorId: req.user!.id, action: "LISTING_RESTORE", entity: "Listing", entityId: listing.id });
-    res.json({ message: "Elan bərpa edildi" });
-  }),
-);
-
-adminRouter.post(
-  "/listings/:id/feature",
-  asyncHandler(async (req, res) => {
-    const listing = await listingOr404(req.params.id);
-    const updated = await prisma.listing.update({ where: { id: listing.id }, data: { isFeatured: !listing.isFeatured } });
-    await audit({ actorId: req.user!.id, action: "LISTING_FEATURE", entity: "Listing", entityId: listing.id, meta: { isFeatured: updated.isFeatured } });
-    res.json({ message: updated.isFeatured ? "Elan irəli çəkildi" : "İrəli çəkilmə ləğv edildi", isFeatured: updated.isFeatured });
-  }),
-);
-
-adminRouter.post(
-  "/listings/:id/sold",
-  asyncHandler(async (req, res) => {
-    await listingOr404(req.params.id);
-    await prisma.listing.update({ where: { id: req.params.id }, data: { status: "SOLD", soldAt: new Date() } });
-    await audit({ actorId: req.user!.id, action: "LISTING_SOLD", entity: "Listing", entityId: req.params.id });
-    res.json({ message: "Elan satıldı kimi işarələndi" });
-  }),
-);
+// Returning an ad from trash always requires fresh moderation.
+adminRouter.post("/listings/:id/recover",requireRole("ADMIN","SUPER_ADMIN"),asyncHandler(async(req,res)=>{
+  await prisma.$transaction(async tx=>{
+    const result=await tx.listing.updateMany({where:{id:req.params.id,status:"DELETED",soldAt:null,user:{deletedAt:null,isBlocked:false}},
+      data:{status:"PENDING",isFeatured:false,requestedPromotion:null,selfHidden:false}});
+    if(!result.count)throw new HttpError(409,"Bu elan bərpa edilə bilməz");
+    await tx.auditLog.create({data:{entity:"Listing",entityId:req.params.id,actorId:req.user!.id,action:"LISTING_RECOVER"}});
+  });
+  res.json({message:"Elan yoxlamaya qaytarıldı"});
+}));
 
 adminRouter.delete(
   "/listings/:id",
@@ -1098,7 +1051,7 @@ adminRouter.get(
         take: limit,
       }),
     ]);
-    res.json({ items:items.map(row=>({...row,meta:Object.fromEntries(Object.entries(row.meta||{}).filter(([key])=>["monthlyLimit","durationDays","amount","VIP","PREMIUM","BUMP","previous","role","reviewOnly","isBlocked","status","days","count","plan","action","trustedSeller","storeName"].includes(key)))})), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+    res.json({ items:items.map(row=>({...row,meta:Object.fromEntries(Object.entries(row.meta||{}).filter(([key])=>["monthlyLimit","durationDays","amount","VIP","PREMIUM","BUMP","PASS","reports","remove","bulk","previous","role","reviewOnly","isBlocked","status","days","count","plan","action","trustedSeller","storeName"].includes(key)))})), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
   }),
 );
 

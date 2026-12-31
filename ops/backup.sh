@@ -17,3 +17,7 @@ tar -C "$tmp" -cf - . | age -r "$AGE_RECIPIENT" -o "$tmp.age"
 test -s "$tmp.age"
 mv "$tmp.age" "$target"
 echo "Backup completed: $target"
+# Optional monitoring for workers with permission to insert an audit marker.
+if [[ ${REPORT_BACKUP:-off} == on ]]; then
+  psql --no-password -X -v ON_ERROR_STOP=1 -c "INSERT INTO \"AuditLog\" (id, entity, action) VALUES (gen_random_uuid()::text, 'Backup', 'BACKUP_OK')"
+fi

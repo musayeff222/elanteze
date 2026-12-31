@@ -221,6 +221,7 @@ export function AdminDashboard() {
     <div className="space-y-6">
       <PageTitle title="Panel" text="Bu gün platformada nə baş verir." />
       <ExtraStats/>
+      <OperationsCheck/>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map(([label, value]) => (
           <article key={String(label)} className="rounded-2xl border border-black/5 bg-white p-4">
@@ -608,7 +609,7 @@ export function AdminReportsPage() {
             <p className="mt-1">{reportReasons.find((item) => item.value === report.reason)?.label}</p>
             <p className="text-mist">{report.details}</p>
             <p className="mt-1 text-mist">{report.reporter.firstName} {report.reporter.lastName}</p>
-            {access?.canWrite&&["OPEN","REVIEWING"].includes(report.status)&&<div className="mt-3 flex gap-2">
+            {access?.canWrite&&access.policy?.reports&&["OPEN","REVIEWING"].includes(report.status)&&<div className="mt-3 flex gap-2">
               <Mini onClick={()=>resolve(report.id,"RESOLVED")}>Həll et</Mini>
               <Mini onClick={()=>resolve(report.id,"DISMISSED")}>Rədd et</Mini>
             </div>}
@@ -880,4 +881,26 @@ function InsightsPanel(){
       {data.top.map(item=><div key={item.id} className="flex justify-between gap-3 text-sm"><span>{item.title}</span><b>{item.viewCount}</b></div>)}
     </>}
   </section>
+}
+
+function OperationsCheck(){
+ const {user}=useAuth();
+ const enabled=user?.role==="ADMIN"||user?.role==="SUPER_ADMIN";
+ const {data,isError,refetch}=useQuery({queryKey:["admin-check",user?.id],enabled,queryFn:()=>api<{
+  backup:string|null;checks:Record<string,boolean>;risks:{user?:{id:string;firstName:string;lastName:string};count:number}[]
+ }>("/api/admin/operations-check")});
+ if(!enabled)return null;
+ if(!data)return isError?<button onClick={()=>refetch()}>Sistem məlumatı alınmadı · Yenilə</button>:null;
+ return <div className="grid gap-4 lg:grid-cols-2">
+ <section className="card space-y-3 p-4"><div className="flex justify-between"><h2 className="font-bold">Sistem vəziyyəti</h2><button onClick={()=>refetch()} className="text-sm text-brand-700">Yenilə</button></div>
+ <p className="text-sm">Verilənlər bazası ilə bağlantı var</p>
+ <div className="flex flex-wrap gap-2">{Object.entries(data.checks).map(([key,v])=><span className={"rounded-lg px-2 py-1 text-xs "+(v?"bg-emerald-50 text-emerald-900":"bg-amber-50 text-amber-900")} key={key}>{key} · {v?"ayarlanıb":"natamam"}</span>)}</div>
+ <p className="text-xs text-mist">Yalnız ayarlar yoxlanılır. Mesaj göndərilmir.</p>
+ <p className="border-t pt-3 text-sm">Son ehtiyat nüsxəsi · {data.backup?new Date(data.backup).toLocaleString("az-AZ"):"Qeyd yoxdur"}</p>
+ {data.backup&&Date.now()-Date.parse(data.backup)>36*3600000&&<p className="text-amber-700">36 saatdan çox vaxt keçib.</p>}</section>
+ <section className="card space-y-3 p-4"><h2 className="font-bold">Yoxlanmalı hesablar</h2>
+ <p className="text-xs text-mist">Risk işarəsi olan aktiv və gözləyən elanlara görə ilk 10 satıcı. Hesablar avtomatik bloklanmır.</p>
+ {!data.risks.length&&<p className="text-sm">Yoxlama üçün hesab yoxdur</p>}
+ {data.risks.map(({user:u,count})=>u&&<Link key={u.id} className="flex justify-between border-t py-2 text-sm" to={"/admin/elanlar?risk=1&owner="+u.id}><span>{u.firstName} {u.lastName}</span><strong>{count} elan →</strong></Link>)}
+ <Link className="block text-sm text-brand-700" to="/admin/elanlar?risk=1">Bütün riskli elanlar →</Link></section></div>
 }

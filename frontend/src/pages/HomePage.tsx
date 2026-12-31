@@ -14,6 +14,7 @@ type HomeData = {
   latest: Listing[];
   popular: Listing[];
   recommended: Listing[];
+  premium: Listing[];
   cityListings: Listing[];
   cities: City[];
   categories: Category[];
@@ -107,7 +108,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {!data.hidden?.includes("premium")&&data.recommended.some(i=>i.promotion==="PREMIUM") && <Section title={t("Premium elanlar")} items={data.recommended.filter(i=>i.promotion==="PREMIUM")}/>}
+      {!data.hidden?.includes("premium")&&!!data.premium?.length && <Section title={t("Premium elanlar")} items={data.premium}/>}
       {!data.hidden?.includes("recommended")&&<Section title={t("Tövsiyə olunan elanlar")} items={data.recommended.filter(i=>i.promotion!=="PREMIUM")} />}
       {!data.hidden?.includes("latest")&&<Section title={t("Son elanlar")} items={data.latest} />}
       {!data.hidden?.includes("popular")&&<Section title={t("Populyar elanlar")} items={data.popular} />}

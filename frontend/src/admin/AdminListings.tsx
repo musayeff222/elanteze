@@ -33,7 +33,7 @@ const TABS: { value: ListingStatus | ""; label: string }[] = [
   { value: "HIDDEN", label: "Gizli" },
   { value: "SOLD", label: "Satılıb" },
   { value: "EXPIRED", label: "Bitib" },
-  { value: "DELETED", label: "Silinib" },
+  { value: "DELETED", label: "Zibil qutusu" },
 ];
 
 const QUICK_REASONS = ["Şəkillər uyğun deyil", "Təsvir və ya qiymət natamamdır", "Qadağan olunmuş məhsul", "Təkrar elan", ...reportReasons.map((item) => item.label)];
@@ -118,7 +118,7 @@ export function AdminListingsPage() {
 
   const items = query.data?.items || [];
   const counts = query.data?.counts || {};
-  const visibleCount = TABS.filter((tab) => tab.value !== "DELETED").reduce((sum, tab) => sum + (tab.value ? counts[tab.value] || 0 : 0), 0);
+  const visibleCount = counts.ALL??TABS.filter((tab) => tab.value !== "DELETED").reduce((sum, tab) => sum + (tab.value ? counts[tab.value] || 0 : 0), 0);
   const pageIds = items.map((item) => item.id);
   const allChecked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
 
@@ -419,22 +419,23 @@ function ListingDrawer({
           {!data.history?.length&&<p>Əməliyyat yoxdur</p>}
         </details>
         <div className="mt-5 flex flex-wrap gap-2">
-          {access?.canWrite&&<>{listing.status!=="ACTIVE"&&<Small onClick={() => onAct(listing.id, "approve")}>Təsdiqlə</Small>}
-          <Small onClick={onReject}>Rədd et</Small>
-          <Small onClick={() => onAct(listing.id, "hide")}>Gizlət</Small>
-          {listing.status!=="ACTIVE"&&<Small onClick={() => onAct(listing.id, "restore")}>Bərpa</Small>}
-          <Small onClick={() => onAct(listing.id, "feature")}>{listing.isFeatured ? "İrəlini sil" : "İrəli çək"}</Small>
-          {access.admin&&<div className="w-full rounded-xl bg-paper p-3 text-sm">
+          {access?.canWrite&&<>{listing.status==="PENDING"&&<Small onClick={() => onAct(listing.id, "approve")}>Təsdiqlə</Small>}
+          {["ACTIVE","PENDING"].includes(listing.status)&&<Small onClick={onReject}>Rədd et</Small>}
+          {listing.status==="ACTIVE"&&<Small onClick={() => onAct(listing.id, "hide")}>Gizlət</Small>}
+          {["HIDDEN","EXPIRED"].includes(listing.status)&&<Small onClick={() => onAct(listing.id, "restore")}>Bərpa</Small>}
+          {listing.status==="ACTIVE"&&<Small onClick={() => onAct(listing.id, "feature")}>{listing.isFeatured ? "İrəlini sil" : "İrəli çək"}</Small>}
+          {access.admin&&listing.status==="DELETED"&&<Small onClick={()=>{if(confirm("Elan təkrar yoxlamaya göndərilsin?"))onAct(listing.id,"recover")}}>Yoxlamaya qaytar</Small>}
+          {access.admin&&listing.status==="ACTIVE"&&<div className="w-full rounded-xl bg-paper p-3 text-sm">
             <strong>Tanıtım · {listing.promotion || "Paket yoxdur"}</strong>
             <p>Müraciət: {listing.requestedPromotion || "yoxdur"}</p>
             <label>Müddət (gün) <input type="number" className="w-16 border p-1" min={1} max={30} value={days} onChange={e=>setDays(Number(e.target.value))}/></label>
             <div className="mt-2 flex flex-wrap gap-2">{[["VIP","VIP"],["PREMIUM","Premium"],["BUMP","Yuxarı çək"],["CLEAR","Sil"],["DECLINE","İmtina"]].map(([plan,title])=>
               <Small key={plan} onClick={()=>onAct(listing.id,"promotion",{plan,days})}>{title}</Small>)}</div>
           </div>}
-          <Small onClick={() => onAct(listing.id, "sold")}>Satıldı</Small></>}
+          {listing.status==="ACTIVE"&&<Small onClick={() => onAct(listing.id, "sold")}>Satıldı</Small>}</>}
           <Link to={`/elan/${listing.slug}`} className="rounded-full bg-[#f4f6f8] px-3 py-1.5 text-xs font-semibold">Saytda</Link>
-          {access?.canWrite&&<Link to={`/elan/${listing.slug}/redakte`} className="rounded-full bg-[#f4f6f8] px-3 py-1.5 text-xs font-semibold">Redaktə</Link>}
-          {access?.canWrite&&<button type="button" className="rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={onDelete}>Sil</button>}
+          {access?.canWrite&&listing.status!=="DELETED"&&<Link to={`/elan/${listing.slug}/redakte`} className="rounded-full bg-[#f4f6f8] px-3 py-1.5 text-xs font-semibold">Redaktə</Link>}
+          {access?.canWrite&&access.policy?.remove&&listing.status!=="DELETED"&&<button type="button" className="rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={onDelete}>Sil</button>}
         </div>
       </aside>
     </div>

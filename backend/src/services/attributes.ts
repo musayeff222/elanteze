@@ -329,18 +329,41 @@ phone(
   ["Purple", "Green", "Yellow", "Black", "White", "(PRODUCT)RED"],
   "2019",
 );
+// Apple model identification and regional variants: https://support.apple.com/en-us/108044
+for(const model of ["iPhone XS","iPhone XS Max"])phone("Apple",model,["64 GB","256 GB","512 GB"],["Silver","Space Gray","Gold"],"2018");
+phone("Apple","iPhone XR",["64 GB","128 GB","256 GB"],["Black","White","Blue","Yellow","Coral","(PRODUCT)RED"],"2018");
+phone("Apple","iPhone X",["64 GB","256 GB"],["Silver","Space Gray"],"2017");
+for(const model of ["iPhone 8","iPhone 8 Plus"])phone("Apple",model,["64 GB","128 GB","256 GB"],["Gold","Silver","Space Gray","(PRODUCT)RED"],"2017");
+for(const model of ["iPhone 7","iPhone 7 Plus"])phone("Apple",model,["32 GB","128 GB","256 GB"],["Black","Jet Black","Gold","Rose Gold","Silver","(PRODUCT)RED"],"2016");
+for(const model of ["iPhone SE (1st generation)","iPhone 6s","iPhone 6s Plus"])phone("Apple",model,["16 GB","32 GB","64 GB","128 GB"],["Space Gray","Silver","Gold","Rose Gold"],model.includes("SE")?"2016":"2015");
+phone("Apple","iPhone 6",["16 GB","32 GB","64 GB","128 GB"],["Space Gray","Silver","Gold"],"2014");
+phone("Apple","iPhone 6 Plus",["16 GB","64 GB","128 GB"],["Space Gray","Silver","Gold"],"2014");
+
+const cars={
+ Toyota:["Prius","Corolla","Camry","RAV4","Land Cruiser","Yaris","Highlander","Auris"],
+ "Mercedes-Benz":["C 180","C 200","E 200","E 220","E 250","E 350","S 500","GLE 350"],
+ BMW:["320i","520i","525i","530i","X3","X5","X6","X7"],Hyundai:["Accent","Elantra","Sonata","Tucson","Santa Fe","Kona","i30"],
+ Kia:["Rio","Cerato","Optima","Sportage","Sorento","K5"],Ford:["Fusion","Focus","Transit","Escape","Mondeo"],
+ Nissan:["Sunny","Sentra","Teana","X-Trail","Qashqai","Leaf"],LADA:["2106","2107","Niva","Priora","Granta","Vesta"],
+ Chevrolet:["Cruze","Aveo","Malibu","Cobalt","Spark"],Volkswagen:["Polo","Passat","Golf","Tiguan","Jetta"],
+ Honda:["Civic","Accord","CR-V","Fit","Insight"],Lexus:["RX 350","ES 350","LX 570","NX 300"],
+ BYD:["Dolphin","Seal","Atto 3","Song Plus"],Tesla:["Model 3","Model Y","Model S","Model X"]
+};
 const empty: Form = { brands: [], models: [], fields: [] };
 const forms: Record<string, Form> = {
   telefon: phones,
   avtomobil: {
     ...empty,
-    brands: ["Toyota", "Mercedes-Benz", "BMW", "Hyundai", "Kia", "Ford", "Nissan", "LADA", "Chevrolet"],
+    brands:Object.keys(cars),
+    models:Object.entries(cars).flatMap(([brand,names])=>names.map(name=>({brand,name,fields:[],pairs:[]}))),
     fields: [
       f(
         "Buraxılış ili",
         Array.from({ length: 100 }, (_, i) => String(new Date().getFullYear() - i)),
       ),
-      f("Mühərrik (L)"),
+      f("Mühərrik (L)",[],false),
+      f("Ban növü",["Sedan","Hetçbek","Universal","SUV","Kupe","Pikap","Miniven","Furqon","Digər"],false),
+      f("Ötürücü",["Ön","Arxa","Tam"],false),
       f("Yanacaq", ["Benzin", "Dizel", "Hibrid", "Elektrik", "Qaz"]),
       f("Sürətlər qutusu", ["Avtomat", "Mexaniki", "Variator", "Robot"]),
       f("Yürüş (km)", [], false),
@@ -354,13 +377,16 @@ const forms: Record<string, Form> = {
       f("Sahə (m²)"),
       f("Otaq sayı", [], false),
       f("Mərtəbə", [], false),
+      f("Binanın mərtəbə sayı",[],false),
+      f("Təmir",["Təmirsiz","Qismən təmirli","Təmirli"],false),
+      f("İpoteka",["Mümkündür","Mümkün deyil"],false),
       f("Çıxarış", ["Var", "Yoxdur"], false),
     ],
   },
   komputer: {
     ...empty,
     brands: ["Apple", "ASUS", "Acer", "Lenovo", "Dell", "HP", "MSI"],
-    fields: [f("Prosessor"), f("RAM"), f("SSD", [], false), f("Videokart", [], false)],
+    fields: [f("Prosessor"), f("RAM"), f("SSD", [], false), f("Videokart", [], false),f("HDD",[],false),f("Ekran ölçüsü",[],false),f("Əməliyyat sistemi",["Windows","macOS","Linux","ChromeOS","Yoxdur","Digər"],false)],
   },
   televizor: {
     ...empty,

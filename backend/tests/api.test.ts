@@ -460,7 +460,7 @@ it("validates manufacturer pairs, rejects incorrect brand and saves listing filt
  const cat=await prisma.category.upsert({where:{slug:"telefon"},create:{name:"Telefon",slug:"telefon"},update:{}});
  const apiPath="/api/attributes/telefon";
  const cfg=(await request(app).get(apiPath)).body;
- expect(cfg.models.length).toBeGreaterThan(40);
+ expect(cfg.models.length).toBeGreaterThanOrEqual(60);
  expect((await buyerAgent.put(apiPath).send(cfg)).status).toBe(403);
  expect((await adminAgent.put(apiPath).send(cfg)).status).toBe(200);
  const props={Model:"Galaxy A10","Rəng":"Black","Buraxılış ili":"2019","Yaddaş":"32 GB",RAM:"2 GB",SIM:"Dual SIM"};
@@ -513,6 +513,14 @@ it("staff and members are separate and role changes invalidate sessions",async()
  expect((await owner.get("/api/admin/users?role=ADMIN")).body.items.every((x:any)=>x.role==="USER")).toBe(true);
  expect((await owner.get("/api/admin/users/"+member.id)).status).toBe(404);
  expect((await owner.get(path)).body.items.some((x:any)=>x.id===member.id&&x.reviewOnly)).toBe(true);
+ await owner.post(path).send({...input,previous:"MODERATOR",reviewOnly:false,policy:{reports:false,remove:false}}).expect(200);
+ await client.post("/api/auth/login").send({email:member.email,password}).expect(200);
+ expect((await client.get("/api/admin/permissions")).body.policy).toEqual({reports:false,remove:false});
+ await client.delete("/api/admin/listings/"+listingId).expect(403);
+ await client.delete("/api/listings/"+listingId).expect(403);
+ await client.patch("/api/admin/reports/"+listingId).send({status:"DISMISSED"}).expect(403);
+ await client.get("/api/admin/operations-check").expect(403);
+ await owner.get("/api/admin/operations-check").expect(200);
  expect((await owner.post(path).send({...input,role:"USER",previous:"MODERATOR"})).status).toBe(200);
  expect((await owner.get("/api/admin/users/"+member.id)).status).toBe(200);
 });
@@ -573,4 +581,70 @@ it("staff notes, monthly limits and repeated approval preserve the original expi
  const patch="/api/admin/reports/"+report.id;
  await adminAgent.patch(patch).send({status:"RESOLVED",adminNote:"Baxıldı"}).expect(200);
  await adminAgent.patch(patch).send({status:"DISMISSED",adminNote:"Yoxlandı"}).expect(409);
+});
+
+it("keeps sold ads closed, counts real changes, records history and separates premium slots",async()=>{
+ const user=await prisma.user.findUniqueOrThrow({where:{email:"member"+stamp+"@alver.test"}});
+ const path="/api/admin/listings/";
+ const stats=async()=>(await adminAgent.get("/api/admin/stats").expect(200)).body.listingsActive;
+ const before=await stats();
+ const row={userId:user.id,categoryId,cityId,title:"Inspection",description:"Example for visibility validation",price:10,phone:user.phone,status:"ACTIVE" as const,condition:"GOOD" as const,expiresAt:new Date(Date.now()-30000),searchText:"qa"};
+ await prisma.listing.create({data:{...row,slug:"expired-"+stamp}});
+ expect(await stats()).toBe(before);
+ row.expiresAt=new Date(Date.now()+864000000);
+ const {id}=await prisma.listing.create({data:{...row,slug:"check-"+stamp}});
+ const bulk=async(action:string)=>(await adminAgent.post(path+"bulk").send({ids:[id,id],action}).expect(200)).body.changed;
+ expect(await bulk("hide")).toBe(1);
+ expect(await bulk("hide")).toBe(0);
+ expect(await bulk("restore")).toBe(1);
+ expect(await bulk("sold")).toBe(1);
+ expect(await bulk("approve")).toBe(0);
+ await adminAgent.post(path+id+"/approve").expect(409);
+ const detail=(await adminAgent.get(path+id).expect(200)).body;
+ expect(detail.listing.status).toBe("SOLD");
+ expect(detail.history).toHaveLength(3);
+ const premium=await prisma.listing.create({data:{...row,slug:"premium-"+stamp,promotion:"PREMIUM",promotionUntil:new Date(Date.now()+86400000)}});
+ await prisma.listing.createMany({data:Array.from({length:9},(_,i)=>({...row,slug:"vip-"+stamp+"-"+i,promotion:"VIP",promotionUntil:new Date(Date.now()+172800000)}))});
+ const home=(await request(app).get("/api/home").expect(200)).body;
+ expect(home.premium.map((x:any)=>x.id)).toContain(premium.id);
+ expect(home.recommended).toHaveLength(8);
+ await adminAgent.delete(path+premium.id).expect(200);
+ await adminAgent.post(path+premium.id+"/recover").expect(200);
+ expect((await prisma.listing.findUniqueOrThrow({where:{id:premium.id}})).status).toBe("PENDING");
+});
+
+it("redeems vouchers and refunds only once and enforces store pass expiry",async()=>{
+ const old=process.env.STAGING_MODE;
+ const route="/api/market/panel";
+ const owner=request.agent(app),client=request.agent(app);
+ const email="member"+stamp+"@alver.test";
+ await owner.post("/api/auth/login").send({email:"owner"+stamp+"@alver.test",password}).expect(200);
+ await client.post("/api/auth/login").send({email,password}).expect(200);
+ const mine=async()=>(await client.get(route+"/mine").expect(200)).body;
+ try{
+ process.env.STAGING_MODE="true";
+ await owner.post(route+"/voucher").send({email,title:"Yeni il",amount:300}).expect(200);
+ const voucher=(await mine()).items.find((i:any)=>i.kind==="VOUCHER");
+ const use=()=>client.post(route+"/redeem/"+voucher.id);
+ expect((await Promise.all([use(),use()])).map(r=>r.status).sort()).toEqual([200,409]);
+ expect((await mine()).testBonus).toBe(300);
+ const service=(await mine()).items.find((i:any)=>i.kind==="SERVICE");
+ const refund=()=>owner.post(route+"/refund/"+service.id).send({reason:"Test refund"});
+ expect((await Promise.all([refund(),refund()])).map(r=>r.status).sort()).toEqual([200,409]);
+ const wallet=await mine();
+ expect([wallet.testCredit,wallet.testBonus]).toEqual([500,375]);
+ await prisma.user.update({where:{email},data:{storeLimit:5,testCredit:4000}});
+ await client.post(route+"/pass").send({cost:1500}).expect(200);
+ await client.post(route+"/pass").send({cost:1500}).expect(409);
+ expect((await mine()).testCredit).toBe(2500);
+ expect((await client.get("/api/market/mine").expect(200)).body.store.storeLimit).toBe(30);
+ const pass=(await mine()).items.find((i:any)=>i.kind==="PASS");
+ await prisma.panelEntry.update({where:{id:pass.id},data:{createdAt:new Date(Date.now()-31*86400000)}});
+ expect((await mine()).passUntil).toBeNull();
+ expect((await client.get("/api/market/mine").expect(200)).body.store.storeLimit).toBe(5);
+ expect((await owner.get(route+"/daily").expect(200)).body.days.length).toBeGreaterThan(0);
+ process.env.STAGING_MODE="false";
+ await owner.get(route+"/daily").expect(403);
+ await client.post(route+"/pass").send({cost:1500}).expect(403);
+ }finally{if(old===undefined)delete process.env.STAGING_MODE;else process.env.STAGING_MODE=old}
 });

@@ -14,7 +14,9 @@ import { conditionLabel } from "../labels";
 import { Category, City, Condition, Listing, ListingImage } from "../types";
 
 function suggested(b: string, s: Spec) {
-  return s.Model ? [b, s.Model, s["Yaddaş"], s["Rəng"]].filter(Boolean).join(" ").slice(0, 120) : "";
+  const parts=s.Model?[b,s.Model,s["Yaddaş"]||s["Prosessor"]||s["Buraxılış ili"],s["Rəng"]||s.RAM]:
+    s["Əmlak növü"]?[s["Otaq sayı"]&&s["Otaq sayı"]+" otaqlı",s["Əmlak növü"],s["Sahə (m²)"]&&s["Sahə (m²)"]+" m²",s["Əməliyyat"]]:[];
+  return parts.filter(Boolean).join(" ").slice(0,120);
 }
 type DraftImage = ListingImage & { localId: string };
 
@@ -640,6 +642,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
                     }}
                   />
                 </Field>
+                {manual&&suggested(brand,specs)&&<button type="button" className="break-words text-left text-sm text-brand-700" onClick={()=>{setTitle(suggested(brand,specs));setManual(false)}}>Avtomatik başlıq · {suggested(brand,specs)}</button>}
                 <Field label="Açıqlama">
                   <textarea
                     className={inputClass}

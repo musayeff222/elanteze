@@ -29,11 +29,14 @@ export function Seo({
     const desc = description || settings.seoDescription;
     const url = `${window.location.origin}${path || window.location.pathname}`;
     document.title = fullTitle;
+    const privateRoute=/^\/(admin|hesab|mesajlar|giris|qeydiyyat|elan-ver|favoriler)(\/|$)/.test(location.pathname);
+    upsertMeta("name","robots",settings.staging||privateRoute?"noindex, nofollow":"index, follow");
+    upsertMeta("name","twitter:card",image?"summary_large_image":"summary");
     upsertMeta("name", "description", desc);
     upsertMeta("property", "og:title", fullTitle);
     upsertMeta("property", "og:description", desc);
     upsertMeta("property", "og:url", url);
-    upsertMeta("property", "og:type", "website");
+    upsertMeta("property", "og:type", location.pathname.startsWith("/elan/")?"product":"website");
     upsertMeta("property", "og:locale", ({az:"az_AZ",tr:"tr_TR",ru:"ru_RU",en:"en_US"} as Record<string,string>)[lang]);
     if (!image) document.querySelector('meta[property="og:image"]')?.remove();
     if (image) {
