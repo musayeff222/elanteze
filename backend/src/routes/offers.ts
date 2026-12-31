@@ -55,6 +55,7 @@ offerRouter.post(
     if (!listing || listing.status !== "ACTIVE") throw new HttpError(404, "Elan tapılmadı");
     if (listing.userId === req.user!.id) throw new HttpError(400, "Öz elanınıza təklif edə bilməzsiniz");
     await contact(req.user!.id, listing.userId);
+    if(listing.reservedUntil&&listing.reservedUntil>new Date())throw new HttpError(409,"Elan rezervdədir");
     const offer = await prisma.offer.create({
       data: {
         listingId: listing.id,
@@ -84,6 +85,7 @@ offerRouter.patch(
       include: { listing: true },
     });
     if (!offer) throw new HttpError(404, "Təklif tapılmadı");
+    if(status!=="REJECTED"&&offer.listing.reservedUntil&&offer.listing.reservedUntil>new Date())throw new HttpError(409,"Elan rezervdədir");
     const seller = offer.listing.userId;
     if ((offer.sellerTurn ? seller : offer.buyerId) !== req.user!.id)
       throw new HttpError(403, "Cavab növbəsi sizdə deyil");

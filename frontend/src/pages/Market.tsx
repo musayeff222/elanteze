@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import {PriceChart,ReportHistory} from "../components/Commerce";
 import { statusLabel } from "../labels";
 import { useState, FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -311,6 +312,7 @@ export function AccountExtras() {
         <Link to="/magazalar">{t("Mağazalar")} →</Link>
       </div>
       <MemberPanel/>
+      <ReportHistory/>
       <InstallHelp />
       <DevicePanel />
       <Teams own={store.data?.store} />
@@ -376,6 +378,7 @@ export function Details({ listing }: { listing: Listing }) {
           <summary className="cursor-pointer font-bold text-brand-700">
             Qiymət tarixçəsi · {rows.data.items.length}
           </summary>
+          <PriceChart items={rows.data.items}/>
           {rows.data.items.map((p) => (
             <p key={p.id} className="flex justify-between border-b py-2">
               <span>{new Date(p.createdAt).toLocaleString("az-AZ")}</span>
@@ -420,6 +423,7 @@ export function Details({ listing }: { listing: Listing }) {
 type Ticket = { id: string; subject: string; body: string; answer?: string; user?: User; createdAt: string };
 export function Support({ admin = false }: { admin?: boolean }) {
   const { user } = useAuth();
+  const [scope,setScope]=useState("shops");
   const { settings, reload } = useSettings();
   const access=useQuery({queryKey:["admin-permissions",user?.id],enabled:admin,queryFn:()=>api<{canWrite:boolean;admin:boolean}>("/api/admin/permissions")});
   const rows = useData<{ items: Ticket[] }>(admin ? "/queue" : "/tickets");
@@ -432,7 +436,8 @@ export function Support({ admin = false }: { admin?: boolean }) {
     f.forEach((v, k) => (data[k] = v));
     if (path === "/announce") {
       data.shops = f.get("scope") === "shops";
-      if (!confirm((data.shops ? "Mağazalara" : "Bütün aktiv istifadəçilərə") + " bildiriş göndərilsin?")) return;
+      if(scope==="person"&&!data.recipient)return;
+      if (!confirm((scope==="person"?String(data.recipient):data.shops ? "Mağazalara" : "Bütün aktiv istifadəçilərə") + " bildiriş göndərilsin?")) return;
     }
     if (await act(path, path.startsWith("/queue/") ? "PATCH" : "POST", data)) el.reset();
   }
@@ -466,10 +471,12 @@ export function Support({ admin = false }: { admin?: boolean }) {
           <details className="card p-5">
             <summary className="cursor-pointer font-bold">Toplu bildiriş</summary>
             <form className="mt-3 space-y-3" onSubmit={(e) => submit(e, "/announce")}>
-              <select className={inputClass} name="scope" aria-label="Alıcılar">
+              <select className={inputClass} name="scope" value={scope} onChange={e=>setScope(e.target.value)} aria-label="Alıcılar">
+                <option value="person">Bir istifadəçi</option>
                 <option value="shops">Yalnız mağazalar</option>
                 <option value="all">Bütün aktiv istifadəçilər</option>
               </select>
+              {scope==="person"&&<input type="email" required className={inputClass} name="recipient" placeholder="İstifadəçinin e-poçtu"/>}
               <input
                 name="title"
                 className={inputClass}
@@ -562,6 +569,7 @@ const choices = [
   ["LISTING_EXPIRING", "Elanın müddəti bitir"],
 ];
 const sections = [
+  ["cities","Şəhərlərə görə elanlar"],["categories","Kateqoriyalar"],["banners","Reklamlar"],
   ["premium", "Premium"],
   ["recommended", "Tövsiyə olunan elanlar"],
   ["latest", "Son elanlar"],
@@ -672,6 +680,7 @@ function Teams({ own }: { own?: Shop | null }) {
 }
 function Stats({ id, name, owner, edit }: { id: string; name: string; owner?: boolean; edit: boolean }) {
   const { data } = useData<{
+    followers:number;contacts:number;offers:number;
     rows: { status: string; _count: number; _sum: { calls: number; viewCount: number } }[];
     members: { id: string; firstName: string; lastName: string; edit: boolean }[];
   }>("/stats/" + id);
@@ -696,6 +705,10 @@ function Stats({ id, name, owner, edit }: { id: string; name: string; owner?: bo
         ))}
       </div>
       <div className="flex flex-wrap gap-2 text-sm">
+        <div className="mb-2 w-full rounded-xl bg-paper p-3 text-sm">
+          <b>Son 30 gün</b>
+          <p>{data.followers} yeni izləyici · {data.contacts} yeni söhbət · {data.offers} qiymət təklifi</p>
+        </div>
         {data.rows.map((x) => (
           <span className="rounded-full bg-paper px-3 py-1" key={x.status}>
             {t(statusLabel[x.status as Listing["status"]])} · {x._count}
@@ -973,10 +986,10 @@ export function Requests({stores=false}:{stores?:boolean}){
  <h1 className="text-2xl font-bold">Maliyyə · sınaq</h1><p>Real pul əməliyyatı aparılmır. Son 30 günün təsdiqlənmiş əməliyyatları</p>
  <div className="flex flex-wrap gap-2">{data.totals.map(x=><div className="card p-4" key={x.kind}>{labels[x.kind]}<strong className="block">{azn(x._sum.amount+x._sum.bonus)}</strong></div>)}</div>
  <DailyReport/>
- <details className="card p-4"><summary className="cursor-pointer font-bold">Şəxsi bonus kuponu</summary>
- <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget,f=new FormData(form);if(await act("/panel/voucher","POST",{title:f.get("title"),email:f.get("email"),amount:Math.round(Number(f.get("amount"))*100)}))form.reset()}}>
+ <details className="card p-4"><summary className="cursor-pointer font-bold">Bonus kampaniyası · 1–50 hesab</summary>
+ <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={async e=>{e.preventDefault();const form=e.currentTarget,f=new FormData(form);const emails=[...new Set(String(f.get("email")).trim().toLowerCase().split(/[,;\s]+/).filter(Boolean))];if(!emails.length||emails.length>50)return alert("1–50 e-poçt ünvanı daxil edin");if(!confirm(emails.length+" hesaba hərəsinə "+f.get("amount")+" AZN sınaq bonusu verilsin?"))return;if(await act("/panel/campaign","POST",{reference:crypto.randomUUID(),emails,title:f.get("title"),amount:Math.round(Number(f.get("amount"))*100)}))form.reset()}}>
  <input required name="title" placeholder="Kampaniyanın adı" className={inputClass} minLength={2} maxLength={60}/>
- <input required name="email" type="email" placeholder="İstifadəçinin e-poçtu" className={inputClass}/>
+ <textarea required name="email" placeholder="E-poçt ünvanlarını vergüllə ayırın" className={inputClass}/>
  <input required name="amount" type="number" min=".01" step=".01" max="1000" placeholder="Bonus, AZN" className={inputClass}/><Button disabled={busy}>Kupon göndər</Button></form></details>
  <details className="card p-4"><summary className="cursor-pointer font-bold">Paket qiymətləri</summary>
  <form className="mt-3 grid gap-2 sm:grid-cols-3" onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);void act("/panel/rates","PUT",Object.fromEntries(Object.keys(data.plans).map(k=>[k,Math.round(Number(form.get(k))*100)])))}}>

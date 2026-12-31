@@ -80,7 +80,39 @@ market.get(
 market.get("/categories/:id",run(async(req,res)=>{
  res.json(await prisma.category.findMany({where:{listings:{some:{...publicListing(),userId:req.params.id,user:{storeName:{not:null},deletedAt:null,isBlocked:false}}}},select:{slug:true,name:true}}));
 }));
+market.get("/reply/:id",run(async(req,res)=>{
+ const rows=await prisma.$queryRaw<{seconds:number}[]>`
+ WITH recent AS (SELECT id,"sellerId","buyerId" FROM "Conversation" WHERE "sellerId"=${req.params.id} ORDER BY "lastMessageAt" DESC LIMIT 100)
+ SELECT EXTRACT(EPOCH FROM (answer.sent-question.sent))::float8 seconds FROM recent c
+ CROSS JOIN LATERAL (SELECT MIN("createdAt") sent FROM "Message" WHERE "conversationId"=c.id AND "senderId"=c."buyerId") question
+ CROSS JOIN LATERAL (SELECT MIN("createdAt") sent FROM "Message" WHERE "conversationId"=c.id AND "senderId"=c."sellerId" AND "createdAt">=question.sent) answer
+ WHERE answer.sent IS NOT NULL AND question.sent>now()-interval '90 days'`;
+ res.json({minutes:rows.length>=3?Math.max(1,Math.round(rows.reduce((a,b)=>a+b.seconds,0)/rows.length/60)):null});
+}));
 market.use(requireAuth);
+market.get("/my-reports",run(async(req,res)=>{
+ const page=Math.max(1,Math.min(10000,parseInt(String(req.query.page))||1));
+ const rows=await prisma.report.findMany({where:{reporterId:req.user!.id},select:{id:true,status:true,adminNote:true,updatedAt:true,listing:{select:{title:true}}},orderBy:[{updatedAt:"desc"},{id:"desc"}],skip:(page-1)*10,take:11});
+ res.json({items:rows.slice(0,10).map(r=>({...r,adminNote:["RESOLVED","DISMISSED"].includes(r.status)?r.adminNote:null})),more:rows.length>10});
+}));
+market.post("/reserve/:id",requireRole("USER"),run(async(req,res)=>{
+ const hours=z.union([z.literal(0),z.literal(1),z.literal(6),z.literal(24)]).parse(req.body.hours);
+ const now=new Date();
+ const ad=await prisma.listing.findFirst({where:{...publicListing(),userId:req.user!.id,id:req.params.id}});
+ if(!ad)throw new HttpError(404,"Aktiv elan tapılmadı");
+ const reservedUntil=hours?new Date(Math.min(+ad.expiresAt,+now+hours*3600000)):null;
+ const change=await prisma.listing.updateMany({where:{id:ad.id,userId:req.user!.id,status:"ACTIVE",updatedAt:ad.updatedAt},data:{reservedUntil}});
+ if(!change.count)throw new HttpError(409,"Səhifəni yeniləyin");
+ res.json({reservedUntil});
+}));
+market.get("/estimate",requireRole("USER"),run(async(req,res)=>{
+ const q=z.object({category:z.string().uuid(),brand:z.string().trim().min(1).max(65),model:z.string().trim().min(1).max(65),storage:z.string().max(65).optional(),condition:z.enum(["NEW","GOOD","LIKE_NEW","FAIR","POOR","USED","FOR_PARTS"])}).parse(req.query);
+ const rows=await prisma.listing.findMany({where:{...publicListing(),categoryId:q.category,userId:{not:req.user!.id},brand:{equals:q.brand,mode:"insensitive"},price:{gt:0},AND:[{specs:{path:["Model"],equals:q.model}},...(q.storage?[{specs:{path:["Yaddaş"],equals:q.storage}}]:[])]},select:{userId:true,price:true,condition:true},orderBy:{createdAt:"desc"},take:150});
+ const seen=new Set<string>();
+ const prices=rows.filter(r=>r.condition===q.condition&&!seen.has(r.userId)&&seen.add(r.userId)).map(r=>Number(r.price)).sort((a,b)=>a-b);
+ const n=prices.length;
+ res.json({count:n,median:n>=3?(prices[Math.floor(n/2)]+prices[Math.floor((n-1)/2)])/2:null});
+}));
 market.use("/panel",panel);
 market.get(
   "/mine",
@@ -303,9 +335,16 @@ market.post(
   "/announce",
   admin,
   run(async (req, res) => {
-    const { title, body, shops } = z
-      .object({ title: content.pipe(z.string().max(100)), body: content, shops: z.boolean() })
+    const { title, body, shops, recipient } = z
+      .object({ title: content.pipe(z.string().max(100)), body: content, shops: z.boolean(),recipient:z.string().trim().email().optional() })
       .parse(req.body);
+    if(recipient){
+      const target=await prisma.user.findFirst({where:{email:recipient.toLowerCase(),role:"USER",isBlocked:false,deletedAt:null}});
+      if(!target)throw new HttpError(404,"Aktiv istifadəçi tapılmadı");
+      await notify({userId:target.id,type:"ANNOUNCEMENT",title,body,link:"/bildirisler"});
+      await audit({actorId:req.user!.id,entity:"User",entityId:target.id,action:"DIRECT_NOTICE"});
+      res.json({count:1});return;
+    }
     const count = await prisma.$executeRaw`INSERT INTO "Notification" (id,"userId",type,title,body)
  SELECT gen_random_uuid()::text,id,'ANNOUNCEMENT',${title},${body} FROM "User" WHERE "deletedAt" IS NULL AND NOT "isBlocked" AND id<>${req.user!.id} AND (NOT ${shops} OR "storeName" IS NOT NULL)`;
     await audit({

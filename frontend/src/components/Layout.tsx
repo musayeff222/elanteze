@@ -22,6 +22,7 @@ import { categoryIcon } from "../labels";
 import { Category } from "../types";
 import { fullName } from "../format";
 
+import {InstallButton} from "./Commerce";
 function Logo() {
   const { settings } = useSettings();
   return (
@@ -266,6 +267,7 @@ export function Layout() {
         <div className="container-app grid gap-6 py-10 md:grid-cols-4">
           <div>
             <Logo />
+            <InstallButton/>
             <p className="mt-3 text-sm text-mist">{t("Azərbaycanda yaxınlıqdakı elanları tap, sat və yazış.")}</p>
           </div>
           <div className="space-y-2 text-sm">

@@ -38,8 +38,11 @@ catalogRouter.get(
 
 catalogRouter.get(
   "/banners",
-  asyncHandler(async (_req, res) => {
-    const items = await prisma.banner.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } });
+  asyncHandler(async (req, res) => {
+    const items = await prisma.banner.findMany({ where: { isActive:true,AND:[
+      {OR:[{citySlug:null},{citySlug:String(req.query.city||"")}]},
+      {OR:[{categorySlug:null},{categorySlug:String(req.query.category||"")}]}
+    ] },orderBy:{sortOrder:"asc"} });
     res.json({ items });
   }),
 );
@@ -222,7 +225,7 @@ catalogRouter.put("/attributes/:slug",requireAuth,requireRole("ADMIN","SUPER_ADM
  const category=await prisma.category.findUnique({where:{slug}});
  if(!category)throw new HttpError(404,"Kateqoriya tapılmadı");
  const config=schema.parse(req.body);
- if(slug==="telefon"&&(!config.models.length||config.models.some(m=>!m.fields.some(f=>f.label==="Yaddaş"&&f.required&&f.options.length)||!m.fields.some(f=>f.label==="Rəng"&&f.required&&f.options.length))))throw new HttpError(400,"Telefonun yaddaş və rəng seçimlərini daxil edin");
+ if(slug==="telefon"&&(!config.models.length||config.models.some(m=>!m.fields.some(f=>f.label==="Yaddaş"&&f.required)||!m.fields.some(f=>f.label==="Rəng"&&f.required))))throw new HttpError(400,"Telefonun yaddaş və rəng seçimlərini daxil edin");
  const key="form:"+slug,value=JSON.stringify(config);
  await prisma.siteSetting.upsert({where:{key},update:{value},create:{key,value}});
  await audit({actorId:req.user!.id,action:"FORM_UPDATE",entity:"Category",entityId:category.id});

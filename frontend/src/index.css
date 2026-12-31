@@ -161,3 +161,12 @@ body:has(.ad-editor) .fixed.bottom-20{bottom:calc(82px + env(safe-area-inset-bot
 .sheet-submit button[type=button]{color:var(--accent);font-size:14px}
 @media(min-width:740px){.sheet-main{padding-top:16px}.sheet-main section{border:1px solid var(--line);border-radius:14px;padding-inline:22px}}
 @media(max-width:739px){.listing-sheet{background:#edf2ef}.night .listing-sheet{background:#0e1916}}
+
+.premium-card{box-shadow:0 0 0 1px #dfa83d,0 6px 18px #97630c1a}
+.premium-card>div:last-child{background:linear-gradient(135deg,#f6b83d20,transparent 75%)}
+.premium-card>div:first-child>span:first-of-type{background:#332810;color:#ffe4a0;border:1px solid #f4cc74;letter-spacing:.05em}
+@media(max-width:767px) and (prefers-reduced-motion:no-preference){
+ @keyframes openSheet{from{opacity:.6;transform:translateY(7px)}to{opacity:1;transform:none}}
+ .sheet-main,.listing-sheet .editor-head+section,[role=dialog][aria-label=Menyu],main>.space-y-10{animation:openSheet .19s ease-out}
+ .card:active{transition:box-shadow .12s ease-out}
+}

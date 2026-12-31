@@ -1,4 +1,5 @@
 import {SpecTable} from "../components/Attributes";
+import {ListingActions} from "../components/Commerce";
 import {Storefront,BlockButton,Details} from "./Market";
 import { StoreFollow } from "../components/StoreFollow";
 import { t } from "../i18n";
@@ -101,6 +102,7 @@ export function ListingPage() {
   async function sendReport() {
     try {
       await api("/api/reports", { method: "POST", body: JSON.stringify({ listingId: listing.id, reason, details }) });
+      void client.invalidateQueries({queryKey:["reports-mine"]});
       setReportOpen(false);
       push("Şikayət qəbul edildi");
     } catch (error) {
@@ -199,7 +201,8 @@ export function ListingPage() {
             <Phone size={16} /> {phone || t("Telefonu göstər")}
           </Button>
           {phone ? <a className="block text-center text-sm font-semibold" href={`tel:${phone}`}>{phone}</a> : <p className="text-center text-sm text-mist">{listing.phoneMasked}</p>}
-          <Button className="w-full" variant="soft" type="button" onClick={() => (user ? setOfferOpen(true) : navigate("/giris"))}>{t("Təklif et")}</Button>
+          <ListingActions listing={listing}/>
+          <Button disabled={!!listing.reservedUntil&&Date.parse(listing.reservedUntil)>Date.now()} className="w-full" variant="soft" type="button" onClick={() => (user ? setOfferOpen(true) : navigate("/giris"))}>{t("Təklif et")}</Button>
           <div className="grid grid-cols-3 gap-2">
             <Button variant="ghost" type="button" onClick={favorite}><Heart size={16} className={listing.isFavorite ? "fill-red-500 text-red-500" : ""} /> {t("Favori")}</Button>
             <Button variant="ghost" type="button" onClick={share}><Share2 size={16} /> {t("Paylaş")}</Button>

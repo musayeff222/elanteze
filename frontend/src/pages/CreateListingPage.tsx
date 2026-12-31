@@ -1,4 +1,6 @@
 import { t } from "../i18n";
+import {Quality,Estimate} from "../components/Commerce";
+import {useSettings} from "../context/SettingsContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { categoryIcon } from "../labels";
 import { useAuth } from "../context/AuthContext";
@@ -233,6 +235,8 @@ function ListingEditor({ initialId }: { initialId: string }) {
   }
   const category = categories.data?.items.find((item) => item.id === categoryId);
   const child = category?.children?.find((c) => c.id === subcategoryId);
+  const {settings}=useSettings();
+  const fee=settings.staging&&!listingId?category?.testFee||0:0;
   const phoneMode = category?.slug === "telefon";
   const config = useConfig(keyFor(category?.slug || "", child?.slug));
   const city = cities.data?.items.find((item) => item.id === cityId);
@@ -292,7 +296,9 @@ function ListingEditor({ initialId }: { initialId: string }) {
       return;
     }
     const cover = images.findIndex((image) => image.isCover);
+    if(fee&&!confirm("Elanı təqdim edərkən sınaq balansından "+(fee/100).toFixed(2)+" ₼ çıxılacaq. Davam edilsin?"))return;
     const payload = {
+      ...(!listingId?{acceptedFee:fee}:{}),
       specs,
       title,
       description,
@@ -328,6 +334,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
         client.removeQueries({ queryKey: ["loadDraft"] });
         client.invalidateQueries({ queryKey: ["market"] });
       }
+      client.invalidateQueries({queryKey:["market"]});
       client.invalidateQueries({ queryKey: ["mine"] });
       push(data.message);
       leaving.current = true;
@@ -592,6 +599,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
                       onChange={(e) => setPrice(e.target.value)}
                     />
                   </Field>
+                <Estimate category={categoryId} brand={brand} model={specs.Model||""} condition={condition} storage={specs["Yaddaş"]||""} apply={setPrice}/>
                 <Field label={t("Şəhər")}>
                   <select
                     className={inputClass}
@@ -672,6 +680,8 @@ function ListingEditor({ initialId }: { initialId: string }) {
                 </Field>
 
           </section>
+          <section><Quality title={title} description={description} price={price} city={cityId} photos={new Set(images.map(i=>i.url)).size}/>
+          {fee>0&&<p className="font-semibold">Elan haqqı · {(fee/100).toFixed(2)} ₼ · sınaq balansı</p>}</section>
           <section className="sheet-submit">
             <Button type="submit" disabled={busy||!!uploads||!config.data}>{busy?"Saxlanılır…":uploads?"Yüklənir…":slug?"Dəyişiklikləri saxla":"Elan əlavə et"}</Button>
             {!slug && <button type="button" disabled={busy||!!uploads} onClick={()=>saveDraft()}>{draftId&&!dirty?<Check size={17}/>:<Bookmark size={17}/>} {draftId&&!dirty?"Qaralama saxlanıldı":"Qaralama kimi saxla"}</button>}

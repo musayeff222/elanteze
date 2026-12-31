@@ -337,12 +337,16 @@ it("banner, jurnal və dövr statistikası",async()=>{
   const path="/api/admin/banners";
   const imageUrl=(await prisma.listingImage.findFirstOrThrow({where:{listingId}})).url;
   expect((await buyerAgent.get(path)).status).toBe(403);
-  const banner=await adminAgent.post(path).send({title:"Sınaq",imageUrl,link:"/axtaris"});
+  const banner=await adminAgent.post(path).send({title:"Sınaq",imageUrl,link:"/axtaris",categorySlug:"telefon",citySlug:"baki"});
   expect(banner.status).toBe(201);
   const id=banner.body.banner.id;
+  const shown=async(city:string,category:string)=>(await request(app).get("/api/banners").query({city,category}).expect(200)).body.items.some((b:any)=>b.id===id);
+  expect(await shown("baki","telefon")).toBe(true);
+  expect(await shown("berde","telefon")).toBe(false);
+  expect(await shown("baki","")).toBe(false);
   expect((await adminAgent.patch(path+"/"+id).send({link:"http://example.org"})).status).toBeGreaterThanOrEqual(400);
   expect((await adminAgent.patch(path+"/"+id).send({isActive:false,sortOrder:7})).status).toBe(200);
-  expect((await request(app).get("/api/banners")).body.items.some((b:any)=>b.id===id)).toBe(false);
+  expect(await shown("baki","telefon")).toBe(false);
   expect((await adminAgent.delete(path+"/"+id)).status).toBe(200);
   expect((await adminAgent.get("/api/admin/audit?q="+id)).body.total).toBe(3);
   expect((await adminAgent.get("/api/admin/insights?days=7")).body.current.listings).toBeGreaterThan(0);
@@ -460,7 +464,7 @@ it("validates manufacturer pairs, rejects incorrect brand and saves listing filt
  const cat=await prisma.category.upsert({where:{slug:"telefon"},create:{name:"Telefon",slug:"telefon"},update:{}});
  const apiPath="/api/attributes/telefon";
  const cfg=(await request(app).get(apiPath)).body;
- expect(cfg.models.length).toBeGreaterThanOrEqual(60);
+ expect(cfg.models.length).toBeGreaterThanOrEqual(500);
  expect((await buyerAgent.put(apiPath).send(cfg)).status).toBe(403);
  expect((await adminAgent.put(apiPath).send(cfg)).status).toBe(200);
  const props={Model:"Galaxy A10","Rəng":"Black","Buraxılış ili":"2019","Yaddaş":"32 GB",RAM:"2 GB",SIM:"Dual SIM"};
@@ -680,4 +684,34 @@ it("handles unavailable mail and allows retry after a failed SMS delivery",async
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
  }
+});
+
+it("checks reservations, seller activity, campaign deduplication, expiring passes and fee consent",async()=>{
+ const old=process.env.STAGING_MODE;
+ process.env.STAGING_MODE="true";
+ try{
+ const owner=request.agent(app),client=request.agent(app),email="member"+stamp+"@alver.test";
+ await owner.post("/api/auth/login").send({email:"owner"+stamp+"@alver.test",password}).expect(200);
+ await client.post("/api/auth/login").send({email,password}).expect(200);
+ const ad=await prisma.listing.findUniqueOrThrow({where:{slug:"test-"+stamp}});
+ await client.post("/api/market/reserve/"+ad.id).send({hours:6}).expect(200);
+ await client.post("/api/market/reserve/"+ad.id).send({hours:0}).expect(200);
+ await client.get("/api/market/reply/"+ad.userId).expect(200);
+ await client.get("/api/market/my-reports").expect(200);
+ await client.get("/api/market/estimate").query({category:categoryId,brand:"Samsung",model:"A10",condition:"GOOD"}).expect(200);
+ const campaign={emails:[email,email],title:"QA",amount:100,reference:crypto.randomUUID()};
+ const firstCampaign=await owner.post("/api/market/panel/campaign").send(campaign);expect(firstCampaign.status,JSON.stringify(firstCampaign.body)).toBe(200);
+ await owner.post("/api/market/panel/campaign").send(campaign).expect(409);
+ await prisma.panelEntry.updateMany({where:{userId:ad.userId,kind:"PASS"},data:{createdAt:new Date(Date.now()-28*86400000)}});
+ const {runExpiryJob}=await import("../src/services/listings");
+ await runExpiryJob();await runExpiryJob();
+ expect(await prisma.auditLog.count({where:{action:"PASS_EXPIRING"}})).toBe(1);
+ const limit={kind:"CATEGORY",monthlyLimit:null,testFee:100};
+ await owner.put("/api/admin/limits/"+categoryId).send(limit).expect(200);
+ const image=(await client.post("/api/uploads/image").attach("file",png,"test.png").expect(201)).body;
+ const body={title:"Test elan test",description:"Sınaq üçün ətraflı məlumat yazılıb",price:45,condition:"GOOD",phone:"+994501112233",categoryId,cityId,districtId,images:[{url:image.url,thumbnailUrl:image.thumbnailUrl,isCover:true}]};
+ await client.post("/api/listings").send(body).expect(409);
+ await client.post("/api/listings").send({...body,acceptedFee:100}).expect(201);
+ expect((await prisma.user.findUniqueOrThrow({where:{email}})).testCredit).toBe(2400);
+ }finally{if(old===undefined)delete process.env.STAGING_MODE;else process.env.STAGING_MODE=old}
 });

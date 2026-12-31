@@ -119,6 +119,20 @@ panel.post("/buy",requireRole("USER"),run(async(req,res)=>{
  res.json({message:"Sınaq paketi aktivləşdi"});
 }));
 
+panel.post("/campaign",owner,run(async(req,res)=>{
+ demo();
+ const v=z.object({emails:z.array(z.string().trim().email()).min(1).max(50),amount,title:z.string().trim().min(2).max(60),reference:z.string().uuid()}).parse(req.body);
+ const emails=[...new Set(v.emails.map(e=>e.toLowerCase()))];
+ const count=await db.$transaction(async tx=>{
+  const users=await tx.user.findMany({where:{role:"USER",email:{in:emails},deletedAt:null,isBlocked:false},select:{id:true}});
+  if(users.length!==emails.length)throw new HttpError(404,"Siyahıda aktiv olmayan və ya tapılmayan hesab var. Kupon göndərilmədi.");
+  const result=await tx.panelEntry.createMany({skipDuplicates:true,data:users.map(u=>({userId:u.id,kind:"VOUCHER",state:"READY",bonus:v.amount,actor:req.user!.id,description:v.title,reference:"campaign-"+v.reference+"-"+u.id}))});
+  if(result.count!==users.length)throw new HttpError(409,"Bu kampaniya artıq icra olunub");
+  await tx.auditLog.create({data:{actorId:req.user!.id,entity:"Campaign",entityId:v.reference,action:"CAMPAIGN_ISSUED",meta:{amount:v.amount,count:result.count}}});
+  return result.count;
+ });
+ res.json({message:count+" hesaba sınaq kuponu əlavə edildi"});
+}));
 panel.post("/voucher",owner,run(async(req,res)=>{
  demo();
  const v=z.object({email:z.string().email(),amount,title:z.string().trim().min(2).max(60)}).parse(req.body);

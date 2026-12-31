@@ -172,7 +172,13 @@ r.get(
       _count: true,
       _sum: { calls: true, viewCount: true },
     });
-    res.json({ rows, members: names.map((n) => ({ ...n, edit: members.find((m) => m.member === n.id)?.edit })) });
+    const createdAt={gte:new Date(Date.now()-30*86400000)};
+    const [followers,contacts,offers]=await Promise.all([
+      db.storeFollow.count({where:{storeId:store,createdAt}}),
+      db.conversation.count({where:{sellerId:store,createdAt}}),
+      db.offer.count({where:{listing:{userId:store},createdAt}})
+    ]);
+    res.json({ followers,contacts,offers,rows, members: names.map((n) => ({ ...n, edit: members.find((m) => m.member === n.id)?.edit })) });
   }),
 );
 r.put(
@@ -277,8 +283,8 @@ r.put(
   run(async (req, res) => {
     const words = z.string().max(4000).parse(req.body.words);
     const hidden = z
-      .array(z.enum(["popular", "latest", "premium", "recommended", "recent"]))
-      .max(5)
+      .array(z.enum(["popular", "latest", "premium", "recommended", "recent","banners","cities","categories"]))
+      .max(8)
       .parse(req.body.hidden);
     await db.$transaction(
       [

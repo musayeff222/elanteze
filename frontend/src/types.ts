@@ -11,6 +11,7 @@ export type City = {
 };
 
 export type Category = {
+  testFee?:number;
   id: string;
   name: string;
   slug: string;
@@ -57,6 +58,7 @@ export type ListingImage = {
 };
 
 export type Listing = {
+  reservedUntil?:string|null;
   id: string;
   publicNumber?: number;
   title: string;

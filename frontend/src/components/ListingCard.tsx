@@ -39,7 +39,7 @@ export function ListingCard({ listing, onChange }: { listing: Listing; onChange?
   }
 
   return (
-    <Link to={`/elan/${listing.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5">
+    <Link to={`/elan/${listing.slug}`} className={"card group block overflow-hidden transition hover:-translate-y-0.5 "+(listing.promotion==="PREMIUM"?"premium-card":"")}>
       <div className="relative aspect-[4/3] bg-brand-50">
         {image ? <img loading="lazy" decoding="async" src={image.thumbnailUrl || image.url} alt={listing.title} className="h-full w-full object-cover" /> : null}
         <button
@@ -54,6 +54,7 @@ export function ListingCard({ listing, onChange }: { listing: Listing; onChange?
         {listing.promotion ? <span className="absolute left-2 top-2 rounded-full bg-ambercta px-3 py-1 text-xs font-bold text-ink">{listing.promotion}</span> : listing.isFeatured ? <span className="absolute left-3 top-3 rounded-full bg-ink px-2 py-1 text-[11px] font-semibold text-white">Seçilmiş</span> : null}
       </div>
       <div className="space-y-1 p-3">
+        {listing.reservedUntil&&Date.parse(listing.reservedUntil)>Date.now()&&<span className="inline-block rounded-md bg-amber-100 px-2 py-1 text-xs font-bold text-amber-950">Rezervdə</span>}
         <div className="text-lg font-extrabold text-brand-800">{formatPrice(listing.price)}</div>
         <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-5">{listing.title}</h3>
         <p className="text-xs text-mist">

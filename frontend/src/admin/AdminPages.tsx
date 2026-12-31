@@ -296,13 +296,15 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Limit({item,category=false,refresh}:{item:{id:string;monthlyLimit?:number|null;durationDays?:number|null},category?:boolean;refresh:()=>Promise<unknown>}){
+function Limit({item,category=false,refresh}:{item:{id:string;testFee?:number;monthlyLimit?:number|null;durationDays?:number|null},category?:boolean;refresh:()=>Promise<unknown>}){
  const {push}=useToast();
+ const {user}=useAuth(),{settings}=useSettings(),cache=useQueryClient();
  return <details className="my-3 text-sm"><summary className="cursor-pointer font-bold">Elan limiti · {item.monthlyLimit??"Limitsiz"}{category?" / "+(item.durationDays?item.durationDays+" gün":"Standart müddət"):""}</summary>
  <form className="flex flex-wrap items-end gap-2 py-2" onSubmit={async e=>{
    e.preventDefault();const f=new FormData(e.currentTarget);
-   try{push((await api<{message:string}>("/api/admin/limits/"+item.id,{method:"PUT",body:JSON.stringify({kind:category?"CATEGORY":"USER",monthlyLimit:f.get("limit")?Number(f.get("limit")):null,durationDays:f.get("days")?Number(f.get("days")):null})})).message);await refresh()}catch(err){push((err as Error).message)}
+   try{push((await api<{message:string}>("/api/admin/limits/"+item.id,{method:"PUT",body:JSON.stringify({kind:category?"CATEGORY":"USER",testFee:f.has("fee")?Math.round(Number(f.get("fee"))*100):undefined,monthlyLimit:f.get("limit")?Number(f.get("limit")):null,durationDays:f.get("days")?Number(f.get("days")):null})})).message);await refresh();void cache.invalidateQueries({queryKey:["categories"]})}catch(err){push((err as Error).message)}
  }}>
+ {category&&user?.role==="SUPER_ADMIN"&&settings.staging&&<label>Yeni elan haqqı · sınaq AZN<input name="fee" type="number" min="0" max="1000" step=".01" required className="block w-36 rounded-lg border p-2" defaultValue={(item.testFee||0)/100}/></label>}
  <label>Aylıq elan sayı<input className="block w-36 rounded-lg border p-2" type="number" placeholder="Limitsiz" name="limit" min="0" max="100000" defaultValue={item.monthlyLimit??""}/></label>
  {category&&<label>Yayım (gün)<input className="block w-36 rounded-lg border p-2" name="days" type="number" placeholder="Standart" min="1" max="365" defaultValue={item.durationDays??""}/></label>}
  <button className="rounded-lg bg-brand-700 p-2 text-white">Yadda saxla</button></form></details>
@@ -514,7 +516,7 @@ export function AdminCitiesPage() {
   );
 }
 
-type BannerRow={id:string;title:string;imageUrl:string;link?:string|null;isActive:boolean;sortOrder:number};
+type BannerRow={categorySlug?:string|null;citySlug?:string|null;id:string;title:string;imageUrl:string;link?:string|null;isActive:boolean;sortOrder:number};
 const blankBanner={id:"",title:"",imageUrl:"",link:"",isActive:true,sortOrder:0};
 export function AdminBannersPage(){
   const {push}=useToast();
@@ -522,6 +524,8 @@ export function AdminBannersPage(){
   const [form,setForm]=useState<BannerRow>(blankBanner);
   const [busy,setBusy]=useState(false);
   const path="/api/admin/banners";
+  const categories=useQuery({queryKey:["categories"],queryFn:()=>api<{items:Category[]}>("/api/categories")});
+  const cities=useQuery({queryKey:["cities"],queryFn:()=>api<{items:{slug:string;name:string}[]}>("/api/cities")});
   const query=useQuery({queryKey:["admin-banners"],queryFn:()=>api<{items:BannerRow[]}>(path)});
   async function save(id:string,changes?:Partial<BannerRow>){
     setBusy(true);
@@ -537,11 +541,13 @@ export function AdminBannersPage(){
     <form className="card mb-5 grid gap-3 p-4 text-sm" onSubmit={e=>{
       e.preventDefault();
       const {id,title,link,isActive,imageUrl,sortOrder}=form;
-      void save(id,{title,imageUrl,link:link||null,isActive,sortOrder});
+      void save(id,{title,imageUrl,link:link||null,isActive,sortOrder,citySlug:form.citySlug||null,categorySlug:form.categorySlug||null});
     }}>
       <input className="rounded-xl border p-3" value={form.title} placeholder="Başlıq" minLength={2} maxLength={80} required onChange={e=>setForm({...form,title:e.target.value})}/>
       <input className="rounded-xl border p-3" placeholder="Keçid · /axtaris və ya https://" value={form.link||""} onChange={e=>setForm({...form,link:e.target.value})}/>
       <div className="flex flex-wrap items-center gap-4">
+        <select aria-label="Şəhər" className="rounded-lg border p-2" value={form.citySlug||""} onChange={e=>setForm({...form,citySlug:e.target.value})}><option value="">Bütün şəhərlər</option>{cities.data?.items.map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
+        <select aria-label="Kateqoriya" className="rounded-lg border p-2" value={form.categorySlug||""} onChange={e=>setForm({...form,categorySlug:e.target.value})}><option value="">Bütün kateqoriyalar</option>{categories.data?.items.map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
         <label>Sıra <input className="w-20 rounded-lg border p-2" type="number" min={0} max={9999} required value={form.sortOrder} onChange={e=>setForm({...form,sortOrder:Number(e.target.value)})}/></label>
         <label><input type="checkbox" checked={form.isActive} onChange={e=>setForm({...form,isActive:e.target.checked})}/> Aktiv</label>
       </div>

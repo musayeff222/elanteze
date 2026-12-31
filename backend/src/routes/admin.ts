@@ -51,14 +51,16 @@ async function listingEnd(categoryId:string){
   return new Date(Date.now()+(category.durationDays??config.listingTtlDays)*86400000);
 }
 adminRouter.put("/limits/:id",requireRole("SUPER_ADMIN","ADMIN"),asyncHandler(async(req,res)=>{
-  const {kind,monthlyLimit,durationDays}=z.object({
+  const {kind,monthlyLimit,durationDays,testFee}=z.object({
+    testFee:z.number().int().min(0).max(100000).optional(),
     kind:z.enum(["USER","CATEGORY"]),monthlyLimit:z.number().int().min(0).max(100000).nullable(),
     durationDays:z.number().int().min(1).max(365).nullable().optional()
   }).parse(req.body);
+  if(testFee!==undefined&&(process.env.STAGING_MODE!=="true"||req.user!.role!=="SUPER_ADMIN"||kind!=="CATEGORY"))throw new HttpError(403,"Yalnız sınaq mühitində baş admin qiymət təyin edə bilər");
   const id=req.params.id;
   if(kind==="USER")await prisma.user.update({where:{id,role:"USER"},data:{monthlyLimit}});
-  else await prisma.category.update({where:{id,parentId:null},data:{monthlyLimit,durationDays}});
-  await audit({actorId:req.user!.id,action:"LIMIT_CHANGE",entity:kind,entityId:id,meta:{monthlyLimit,durationDays}});
+  else await prisma.category.update({where:{id,parentId:null},data:{monthlyLimit,durationDays,testFee}});
+  await audit({actorId:req.user!.id,action:"LIMIT_CHANGE",entity:kind,entityId:id,meta:{monthlyLimit,durationDays,testFee}});
   res.json({message:"Limit saxlanıldı"});
 }));
 const staffOnly = requireRole("SUPER_ADMIN");
@@ -1051,7 +1053,7 @@ adminRouter.get(
         take: limit,
       }),
     ]);
-    res.json({ items:items.map(row=>({...row,meta:Object.fromEntries(Object.entries(row.meta||{}).filter(([key])=>["monthlyLimit","durationDays","amount","VIP","PREMIUM","BUMP","PASS","reports","remove","bulk","previous","role","reviewOnly","isBlocked","status","days","count","plan","action","trustedSeller","storeName"].includes(key)))})), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+    res.json({ items:items.map(row=>({...row,meta:Object.fromEntries(Object.entries(row.meta||{}).filter(([key])=>["testFee","monthlyLimit","durationDays","amount","VIP","PREMIUM","BUMP","PASS","reports","remove","bulk","previous","role","reviewOnly","isBlocked","status","days","count","plan","action","trustedSeller","storeName"].includes(key)))})), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
   }),
 );
 

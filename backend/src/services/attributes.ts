@@ -15,7 +15,7 @@ const model = z.object({
   pairs: z.array(z.tuple([label, label])).max(80),
 });
 export const schema = z
-  .object({ brands: z.array(label).max(150), fields: z.array(field).max(20), models: z.array(model).max(600) })
+  .object({ brands: z.array(label).max(150), fields: z.array(field).max(20), models: z.array(model).max(1200) })
   .superRefine((v, c) => {
     const unique = (a: string[]) => new Set(a.map((x) => x.toLowerCase())).size === a.length;
     const fail = () => c.addIssue({ code: "custom", message: "Təkrar ad, uyğunsuz brend və ya yaddaş seçimi" });
@@ -339,7 +339,21 @@ for(const model of ["iPhone SE (1st generation)","iPhone 6s","iPhone 6s Plus"])p
 phone("Apple","iPhone 6",["16 GB","32 GB","64 GB","128 GB"],["Space Gray","Silver","Gold"],"2014");
 phone("Apple","iPhone 6 Plus",["16 GB","64 GB","128 GB"],["Space Gray","Silver","Gold"],"2014");
 
+import {families} from "./modelNames";
+for(const [brand,prefix,suffixes] of families){
+ if(!phones.brands.includes(brand))phones.brands.push(brand);
+ for(const suffix of suffixes.split(" ")){
+  const name=prefix+suffix.replace(/_/g," ");
+  if(!phones.models.some(m=>m.brand===brand&&m.name.toLowerCase()===name.toLowerCase()))
+   phones.models.push({brand,name,fields:[f("Yaddaş"),f("Rəng"),f("RAM",[],false),f("Buraxılış ili",[],false)],pairs:[]});
+ }
+}
 const cars={
+ Mazda:["3","6","CX-3","CX-5","CX-9"],Audi:["A3","A4","A5","A6","A7","A8","Q3","Q5","Q7","Q8"],
+ Renault:["Logan","Megane","Clio","Duster","Kangoo","Fluence"],Opel:["Astra","Vectra","Zafira","Insignia","Corsa"],
+ Geely:["Coolray","Atlas","Monjaro","Emgrand"],Changan:["CS35 Plus","CS55 Plus","CS75 Plus","UNI-K","UNI-V","UNI-T"],
+ Mitsubishi:["Lancer","Pajero","Outlander","ASX","L200"],Volvo:["S60","S90","XC40","XC60","XC90"],
+ Škoda:["Octavia","Superb","Fabia","Kodiaq"],Porsche:["Cayenne","Panamera","Macan","911","Taycan"],
  Toyota:["Prius","Corolla","Camry","RAV4","Land Cruiser","Yaris","Highlander","Auris"],
  "Mercedes-Benz":["C 180","C 200","E 200","E 220","E 250","E 350","S 500","GLE 350"],
  BMW:["320i","520i","525i","530i","X3","X5","X6","X7"],Hyundai:["Accent","Elantra","Sonata","Tucson","Santa Fe","Kona","i30"],

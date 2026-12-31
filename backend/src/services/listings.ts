@@ -105,6 +105,7 @@ function buildSearchText(parts: Array<string | null | undefined>): string {
 export async function createListing(
   userId: string,
   input: {
+    acceptedFee?:number;
     title: string;
     description: string;
     price: number;
@@ -146,6 +147,12 @@ export async function createListing(
     throw new HttpError(409,"Aylıq elan limiti dolub");
   if(taxonomy.category.monthlyLimit!==null && await tx.listing.count({where:{userId,categoryId:taxonomy.category.id,createdAt:{gte:monthStart()}}})>=taxonomy.category.monthlyLimit)
     throw new HttpError(409,"Kateqoriya üzrə aylıq limit dolub");
+  const fee=process.env.STAGING_MODE==="true"?(await tx.category.findUniqueOrThrow({where:{id:taxonomy.category.id},select:{testFee:true}})).testFee:0;
+  if(fee!==(input.acceptedFee??0))throw new HttpError(409,"Elan haqqı dəyişib. Səhifəni yeniləyib yenidən təsdiqləyin.");
+  if(fee){
+    const debit=await tx.user.updateMany({where:{id:userId,role:"USER",testCredit:{gte:fee}},data:{testCredit:{decrement:fee}}});
+    if(!debit.count)throw new HttpError(409,"Sınaq balansı kifayət etmir");
+  }
   const created = await tx.listing.create({
     data: {
       specs,title: sanitizeText(input.title),
@@ -174,6 +181,7 @@ export async function createListing(
     },
   });
 
+  if(fee)await tx.panelEntry.create({data:{userId,kind:"SERVICE",state:"APPROVED",amount:-fee,description:"Elan haqqı · "+created.id}});
   const slug = listingSlug(created.title, taxonomy.city.name, created.publicNumber);
   const searchText = buildSearchText([
     created.title,
@@ -341,6 +349,9 @@ export async function updateListing(
   if (!isStaff && existing.userId !== actorId) throw new HttpError(403, "Bu elanı dəyişmək icazəniz yoxdur");
 
   const nextCategory = input.categoryId || existing.categoryId;
+  if (!isStaff && nextCategory!==existing.categoryId && process.env.STAGING_MODE==="true" &&
+      await prisma.category.count({where:{id:nextCategory,testFee:{gt:0}}}))
+    throw new HttpError(409,"Ödənişli kateqoriya üçün ayrıca yeni elan yaradın.");
   const nextSub = input.subcategoryId === undefined ? existing.subcategoryId : input.subcategoryId;
   const nextCity = input.cityId || existing.cityId;
   const nextDistrict = input.districtId === undefined ? existing.districtId : input.districtId;
@@ -453,6 +464,13 @@ export async function similarListings(listingId: string, viewerId?: string) {
 
 export async function runExpiryJob() {
   const now = new Date();
+  if(process.env.STAGING_MODE==="true"){
+    const passes=await prisma.panelEntry.findMany({where:{kind:"PASS",state:"APPROVED",createdAt:{gt:new Date(+now-30*86400000),lte:new Date(+now-27*86400000)},user:{storeName:{not:null},deletedAt:null,isBlocked:false}},select:{id:true,userId:true,createdAt:true}});
+    for(const pass of passes)await prisma.$transaction(async tx=>{
+      const mark=await tx.auditLog.createMany({skipDuplicates:true,data:[{entity:"PanelEntry",entityId:pass.id,action:"PASS_EXPIRING"}]});
+      if(mark.count)await tx.notification.create({data:{userId:pass.userId,type:"ANNOUNCEMENT",title:"Mağaza paketinin vaxtı bitir",body:"Əlavə 25 elan limiti "+new Date(+pass.createdAt+30*86400000).toLocaleString("az-AZ",{timeZone:"Asia/Baku"})+" tarixində bitir. Avtomatik yenilənmir.",link:"/hesab"}});
+    });
+  }
   const soon = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   const expiring = await prisma.listing.findMany({
     take: 25,

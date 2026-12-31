@@ -55,6 +55,8 @@ export function SearchPage() {
     return search.toString();
   }, [params, category]);
 
+  const segment=new URLSearchParams({category:category||"",city:params.get("seher")||""}).toString();
+  const ads=useQuery({queryKey:["banners","search",segment],queryFn:()=>api<{items:{id:string;title:string;link:string|null;imageUrl:string}[]}>("/api/banners?"+segment)});
   const listings = useQuery({
     queryKey: ["listings", queryString],
     queryFn: () => api<PageResult<Listing>>(`/api/listings?${queryString}`),
@@ -97,6 +99,7 @@ export function SearchPage() {
           <SlidersHorizontal size={16} /> {t("Filter")} {Array.from(params.keys()).filter(k=>!["sehife","sirala","q"].includes(k)).length||""}
         </Button>
       </div>
+      {ads.data?.items.map(a=><div key={a.id} className="mb-4">{a.link?<a href={a.link} rel="sponsored noopener noreferrer"><img alt={a.title} src={a.imageUrl} className="max-h-48 w-full rounded-xl object-cover"/></a>:<img alt={a.title} src={a.imageUrl} className="max-h-48 w-full rounded-xl object-cover"/>}</div>)}
       <SaveSearch params={params} category={category}/>
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <aside className={`${mobileFilters ? "fixed inset-0 z-50 overflow-auto bg-white p-4" : "hidden"} lg:static lg:block lg:bg-transparent lg:p-0`}>

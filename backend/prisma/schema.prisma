@@ -178,6 +178,7 @@ model District {
 }
 
 model Category {
+  testFee Int @default(0)
   monthlyLimit Int?
   durationDays Int?
   id          String     @id @default(uuid())
@@ -200,6 +201,7 @@ model Category {
 }
 
 model Listing {
+  reservedUntil DateTime?
   specs Json @default("{}")
   selfHidden Boolean @default(false)
   calls Int @default(0)
@@ -398,6 +400,8 @@ model Offer {
 }
 
 model Banner {
+  citySlug String?
+  categorySlug String?
   id        String   @id @default(uuid())
   title     String
   imageUrl  String

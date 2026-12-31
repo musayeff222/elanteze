@@ -81,7 +81,7 @@ export const listingBody = z.object({
   videos: z.array(videoSchema).max(1).optional(),
 });
 
-export const createListingSchema = z.object({ body: listingBody });
+export const createListingSchema = z.object({ body: listingBody.extend({acceptedFee:z.number().int().min(0).max(100000).optional()}) });
 
 export const updateListingSchema = z.object({
   params: z.object({ id: z.string().uuid() }),
@@ -209,7 +209,9 @@ export const settingsSchema = z.object({
   }),
 });
 
+const bannerTarget=z.string().trim().min(1).max(120).nullable().optional();
 const bannerBody=z.object({
+  citySlug:bannerTarget,categorySlug:bannerTarget,
   title:z.string().trim().min(2).max(80),
   imageUrl:z.string().regex(/^\/uploads\/[a-f0-9]{32}(_thumb)?\.webp$/),
   link:z.string().trim().max(1000).refine(value=>{

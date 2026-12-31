@@ -272,6 +272,7 @@ export function Attributes({
           />
         )
       )}
+      {phone&&specs.Model&&fields.some(f=>f.label==="Yaddaş"&&!f.options.length)&&<p className="text-sm text-mist">Bu modelin variantları kataloqda təsdiqlənməyib. Yaddaşı (məsələn, 128 GB) və rəngi cihazınıza uyğun yazın.</p>}
       {fields.map((f) => {
         const value = specs[f.label] || "";
         const set = (v: string) => {
@@ -279,7 +280,7 @@ export function Attributes({
           if (f.label === "Yaddaş") delete next.RAM;
           update(brand, next);
         };
-        if(!f.options.length&&suggestions[f.label])return <Picker key={f.label} label={f.label} items={suggestions[f.label]} value={value} free clear={filter||!f.required} onChange={set}/>;
+        if(!phone&&!f.options.length&&suggestions[f.label])return <Picker key={f.label} label={f.label} items={suggestions[f.label]} value={value} free clear={filter||!f.required} onChange={set}/>;
         if (f.options.length > 10 || (filter && f.options.length > 0))
           return (
             <Picker
