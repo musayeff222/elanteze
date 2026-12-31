@@ -768,3 +768,26 @@ it("serves 100 local public reads in batches of 10",async()=>{
  for(let i=0;i<10;i++)await Promise.all(Array.from({length:10},(_,n)=>request(app).get(["/api/home","/api/listings","/api/categories","/api/settings","/api/banners"][n%5]).expect(200)));
  console.log("Local reads (100, concurrency 10) ms",Date.now()-start);
 });
+
+it("resolves Magic7 Pro capacities, RAM and colors in saved phone catalogs",async()=>{
+ const {formFor,validateSpecs}=await import("../src/services/attributes");
+ const cfg=await formFor("telefon");
+ const item=cfg.models.find(m=>m.brand==="HONOR"&&m.name==="Magic7 Pro")!;
+ expect(item.fields.find(f=>f.label==="Yaddaş")?.options).toEqual(["256 GB","512 GB","1 TB"]);
+ expect(item.pairs).toEqual([["256 GB","12 GB"],["512 GB","12 GB"],["512 GB","16 GB"],["1 TB","16 GB"]]);
+ const validate=(memory:string,ram:string)=>validateSpecs("telefon",undefined,"HONOR",{Model:item.name,"Yaddaş":memory,RAM:ram,"Rəng":"Zərif mavi","Buraxılış ili":"2024"});
+ for(const [memory,ram] of item.pairs)await validate(memory,ram);
+ await expect(validate("256 GB","16 GB")).rejects.toThrow("RAM");
+ await expect(validate("1 TB","12 GB")).rejects.toThrow("RAM");
+ const row=await prisma.siteSetting.findUniqueOrThrow({where:{key:"form:telefon"}});
+ try{
+  const blank=cfg.models.find(m=>m.fields.some(f=>f.label==="Yaddaş"&&!f.options.length))!;
+  const save=()=>prisma.siteSetting.update({where:{key:row.key},data:{value:JSON.stringify(cfg)}});
+  item.fields=blank.fields;item.pairs=[];
+  await save();
+  expect((await formFor("telefon")).models.find(m=>m.name===item.name)?.pairs.length).toBe(4);
+  item.fields[0].options=["512 GB"];
+  await save();
+  expect((await formFor("telefon")).models.find(m=>m.name===item.name)?.fields[0].options).toEqual(["512 GB"]);
+ }finally{await prisma.siteSetting.update({where:{key:row.key},data:{value:row.value}})}
+});

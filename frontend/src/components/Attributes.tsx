@@ -69,6 +69,7 @@ const colors: Spec = {
 function color(name: string) {
   const s = name.toLowerCase().replace("(product)", "");
   const precise: Spec = {
+    "ay kölgəsi boz":"#9b9b98","zərif mavi":"#adc7df","qrafit qara":"#25272a","ağ":"#fafafa",
     "ice blue": "#b2d5ea",
     "light blue": "#99c5ef",
     "deep blue": "#1e3651",
@@ -221,6 +222,12 @@ export function Attributes({
     "Mühərrik (L)":["1.0","1.2","1.4","1.5","1.6","1.8","2.0","2.5","3.0","3.5"],
     "Otaq sayı":["1","2","3","4","5","6"]
   };
+  const general:Record<string,string[]>={
+    "Yaddaş":["4 GB","8 GB","16 GB","32 GB","64 GB","128 GB","256 GB","512 GB","1 TB","2 TB"],
+    RAM:["1 GB","2 GB","3 GB","4 GB","6 GB","8 GB","12 GB","16 GB","18 GB","24 GB"],
+    "Rəng":["Qara","Ağ","Boz","Gümüşü","Qızılı","Mavi","Göy","Yaşıl","Qırmızı","Çəhrayı","Bənövşəyi","Sarı","Narıncı","Qəhvəyi","Bej"],
+    "Buraxılış ili":Array.from({length:35},(_,i)=>String(new Date().getFullYear()-i))
+  };
   const models = config.models.filter((m) => m.brand === brand);
   const fields = fieldsFor(config, brand, specs);
   function update(b: string, s: Spec) {
@@ -272,15 +279,17 @@ export function Attributes({
           />
         )
       )}
-      {phone&&specs.Model&&fields.some(f=>f.label==="Yaddaş"&&!f.options.length)&&<p className="text-sm text-mist">Bu modelin variantları kataloqda təsdiqlənməyib. Yaddaşı (məsələn, 128 GB) və rəngi cihazınıza uyğun yazın.</p>}
+      {phone&&specs.Model&&fields.some(f=>f.label==="Yaddaş"&&!f.options.length)&&<p className="text-sm text-mist">Ümumi seçimlər · Cihazınıza uyğun göstəriciləri seçin.</p>}
       {fields.map((f) => {
         const value = specs[f.label] || "";
         const set = (v: string) => {
           const next = { ...specs, [f.label]: v };
-          if (f.label === "Yaddaş") delete next.RAM;
+          if (f.label === "Yaddaş" && fields.some(x=>x.label==="Yaddaş"&&x.options.length)) delete next.RAM;
           update(brand, next);
         };
+        if(phone&&!f.options.length&&general[f.label])return <Picker key={f.label} label={f.label} items={general[f.label]} value={value} free clear={filter||!f.required} onChange={set}/>;
         if(!phone&&!f.options.length&&suggestions[f.label])return <Picker key={f.label} label={f.label} items={suggestions[f.label]} value={value} free clear={filter||!f.required} onChange={set}/>;
+        if(!filter&&phone&&f.label==="RAM"&&!specs["Yaddaş"]&&models.some(m=>m.name===specs.Model&&m.pairs.length))return <p key={f.label} className="text-sm text-mist">RAM · Əvvəl yaddaşı seçin</p>;
         if (f.options.length > 10 || (filter && f.options.length > 0))
           return (
             <Picker

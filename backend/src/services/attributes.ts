@@ -365,6 +365,11 @@ for(const [name,ram,storage,colors] of pixelSpecs){
  phone("Google","Pixel "+name,capacities,colors.split(","),"",capacities.map(()=>String(ram)));
 }
 
+// HONOR regional variants: /cn/news/honor-magic7-launch/ and /uk/phones/honor-magic7-pro/buy/.
+// The AZ specification lists grey, blue and black. White is also available in China.
+phone("HONOR","Magic7 Pro",["256 GB","512 GB","1 TB"],
+  ["Ay kölgəsi boz","Zərif mavi","Qrafit qara","Ağ"],"2024",["12","12/16","16"]);
+
 import {families} from "./modelNames";
 for(const [brand,prefix,suffixes] of families){
  if(!phones.brands.includes(brand))phones.brands.push(brand);
@@ -442,7 +447,22 @@ const forms: Record<string, Form> = {
 export async function formFor(slug: string, sub?: string) {
   const key = sub === "televizor" || sub === "ehtiyat-hisse" ? sub : slug;
   const row = await prisma.siteSetting.findUnique({ where: { key: "form:" + key } });
-  return row ? schema.parse(JSON.parse(row.value)) : Object.hasOwn(forms, key) ? forms[key] : empty;
+  if(!row)return Object.hasOwn(forms,key)?forms[key]:empty;
+  const saved=schema.parse(JSON.parse(row.value));
+  if(key==="telefon"){
+    // Only upgrade untouched placeholders in older saved catalogs.
+    const defaults=new Map(phones.models.filter(m=>m.fields.some(f=>f.label==="Yaddaş"&&f.options.length))
+      .map(m=>[m.brand+" / "+m.name,m]));
+    const placeholder=[f("Yaddaş"),f("Rəng"),f("RAM",[],false),f("Buraxılış ili",[],false)];
+    saved.models=saved.models.map(m=>{
+      const known=defaults.get(m.brand+" / "+m.name);
+      if(!known||m.pairs.length||m.fields.length!==placeholder.length||
+        m.fields.some((x,i)=>x.options.length||x.label!==placeholder[i].label||x.required!==placeholder[i].required)||
+        known.fields.some(f=>saved.fields.some(x=>x.label===f.label)))return m;
+      return known;
+    });
+  }
+  return saved;
 }
 export async function validateSpecs(
   slug: string,
