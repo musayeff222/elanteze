@@ -29,7 +29,7 @@ export function Seo({
     const desc = description || settings.seoDescription;
     const url = `${window.location.origin}${path || window.location.pathname}`;
     document.title = fullTitle;
-    const privateRoute=/^\/(admin|hesab|mesajlar|giris|qeydiyyat|elan-ver|favoriler)(\/|$)/.test(location.pathname);
+    const privateRoute=/^\/(admin|hesab|mesajlar|giris|qeydiyyat|elan-yerlesdir|favoriler|mobil-test|bildirisler|sifre-unutdum|sifre-yenile|email-tesdiq)(\/|$)/.test(location.pathname);
     upsertMeta("name","robots",settings.staging||privateRoute?"noindex, nofollow":"index, follow");
     upsertMeta("name","twitter:card",image?"summary_large_image":"summary");
     upsertMeta("name", "description", desc);

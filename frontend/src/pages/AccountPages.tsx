@@ -517,6 +517,8 @@ export function AccountPage() {
                   {settings.staging && !user?.emailVerified && (
                     <p className="text-sm">Test rejimi · Elanlar admin təsdiqindən sonra yayımlanır.</p>
                   )}
+                  {settings.emailEnabled===false&&!user?.emailVerified&&<p className="text-sm text-mist">E-poçtla təsdiq hazırda əlçatan deyil.</p>}
+                  {settings.smsEnabled===false&&!user?.phoneVerified&&<p className="text-sm text-mist">SMS təsdiqi hazırda əlçatan deyil.</p>}
                   {settings.emailEnabled && !user?.emailVerified ? (
                     <Button
                       type="button"

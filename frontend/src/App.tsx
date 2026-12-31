@@ -49,9 +49,11 @@ function AdminGuard({ children }: { children: ReactNode }) {
   return children;
 }
 
+const MobilePreview=lazy(()=>import("./pages/MobilePreview"));
 export function App() {
   return (
     <Suspense fallback={<FullSpinner />}><Routes>
+      <Route path="mobil-test" element={<MobilePreview/>}/>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="magazalar" element={<Directory/>}/>

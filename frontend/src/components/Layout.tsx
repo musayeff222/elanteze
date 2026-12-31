@@ -25,13 +25,13 @@ import { fullName } from "../format";
 function Logo() {
   const { settings } = useSettings();
   return (
-    <Link to="/" className="flex items-center gap-2 font-extrabold tracking-tight text-brand-800">
+    <Link to="/" className="flex min-w-0 items-center gap-2 font-extrabold tracking-tight text-brand-800">
       {settings.logoUrl ? (
         <img src={settings.logoUrl} alt={settings.siteName} className="h-9 w-9 rounded-xl object-cover" />
       ) : (
         <svg className="h-10 w-10" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#096649"/><path d="M9 30 19 9h3l9 21h-6l-5-13-5 13Z" fill="white"/><circle cx="20" cy="28" r="3" fill="#ffcc4b"/></svg>
       )}
-      <span className="text-xl">{settings.siteName}</span>
+      <span className="max-w-[26vw] truncate text-lg sm:max-w-48 sm:text-xl">{settings.siteName}</span>
     </Link>
   );
 }
@@ -50,6 +50,21 @@ export function Layout() {
   const [badges, setBadges] = useState({ messages: 0, notifications: 0 });
   const [categories, setCategories] = useState<Category[]>([]);
   const [menu, setMenu] = useState(false);
+  useEffect(()=>{
+    if(!menu)return;
+    const old=document.body.style.overflow;
+    const desktop=window.matchMedia("(min-width: 768px)");
+    const close=()=>setMenu(false);
+    const esc=(event:KeyboardEvent)=>{if(event.key==="Escape")close()};
+    desktop.addEventListener("change",close);
+    document.addEventListener("keydown",esc);
+    document.body.style.overflow="hidden";
+    return ()=>{
+      document.body.style.overflow=old;
+      desktop.removeEventListener("change",close);
+      document.removeEventListener("keydown",esc);
+    };
+  },[menu]);
 
   useEffect(() => {
     api<{ items: Category[] }>("/api/categories")
@@ -208,7 +223,7 @@ export function Layout() {
               </Link>
             )}
           </nav>
-          <button className="ml-auto md:hidden" type="button" onClick={() => setMenu(true)} aria-label="Menyu">
+          <button className="ml-auto grid h-11 w-11 shrink-0 place-items-center md:hidden" aria-expanded={menu} type="button" onClick={() => setMenu(true)} aria-label="Menyu">
             <Menu />
           </button>
         </div>
@@ -280,10 +295,10 @@ export function Layout() {
       </nav>
 
       {menu ? (
-        <div className="fixed inset-0 z-50 bg-white p-4 md:hidden">
+        <div role="dialog" aria-modal="true" aria-label="Menyu" className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-white p-4 pb-[calc(24px+env(safe-area-inset-bottom))] md:hidden">
           <div className="mb-4 flex items-center justify-between">
             <Logo />
-            <button type="button" onClick={() => setMenu(false)} aria-label="Bağla">
+            <button autoFocus className="grid h-11 w-11 place-items-center" type="button" onClick={() => setMenu(false)} aria-label="Bağla">
               <X />
             </button>
           </div>

@@ -648,3 +648,36 @@ it("redeems vouchers and refunds only once and enforces store pass expiry",async
  await client.post(route+"/pass").send({cost:1500}).expect(403);
  }finally{if(old===undefined)delete process.env.STAGING_MODE;else process.env.STAGING_MODE=old}
 });
+
+it("handles unavailable mail and allows retry after a failed SMS delivery",async()=>{
+ const {config}=await import("../src/config");
+ const {vi}=await import("vitest");
+ const client=request.agent(app);
+ const email="member"+stamp+"@alver.test";
+ await client.post("/api/auth/login").send({email,password}).expect(200);
+ const saved={prod:config.isProd,expose:config.exposeDevTokens,host:config.smtp.host};
+ try{
+  config.isProd=true;
+  config.exposeDevTokens=false;
+  config.smtp.host="";
+  await client.post("/api/auth/forgot-password").send({email}).expect(503);
+  vi.stubEnv("SMS_GATEWAY_URL","https://sms.example.invalid");
+  vi.stubEnv("SMS_GATEWAY_TOKEN","local-test");
+  const gateway=vi.fn().mockResolvedValueOnce({ok:false}).mockResolvedValueOnce({ok:true});
+  vi.stubGlobal("fetch",gateway);
+  await client.post("/api/auth/resend-phone").expect(503);
+  const account=await prisma.user.findUniqueOrThrow({where:{email}});
+  expect(account.phoneVerifyExp).toBeNull();
+  expect(account.phoneVerifyHash).toBeNull();
+  const sent=await client.post("/api/auth/resend-phone").expect(200);
+  expect(sent.body.devPhoneCode).toBeUndefined();
+  await client.post("/api/auth/resend-phone").expect(429);
+  expect(gateway).toHaveBeenCalledTimes(2);
+ }finally{
+  config.isProd=saved.prod;
+  config.exposeDevTokens=saved.expose;
+  config.smtp.host=saved.host;
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+ }
+});

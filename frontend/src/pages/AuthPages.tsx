@@ -89,6 +89,8 @@ export function RegisterPage() {
 }
 
 export function ForgotPage() {
+  const {settings}=useSettings();
+  const [busy,setBusy]=useState(false);
   const { push } = useToast();
   const [email, setEmail] = useState("");
   const [link, setLink] = useState("");
@@ -96,20 +98,28 @@ export function ForgotPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     try {
+      if(busy||settings.emailEnabled===false)return;
+      setBusy(true);
+      setLink("");
       const data = await api<{ message: string; devResetLink?: string }>("/api/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) });
       push(data.message);
       if (data.devResetLink) setLink(data.devResetLink);
     } catch (error) {
       push(error instanceof Error ? error.message : "Göndərilmədi");
-    }
+    } finally {setBusy(false)}
   }
-
+  if(settings.emailEnabled===false)return <section className="card mx-auto max-w-md space-y-4 p-6">
+    <Seo title={t("Şifrəni unutdum")}/>
+    <h1 className="text-xl font-bold">Şifrə bərpası hazırda əlçatan deyil</h1>
+    <p>E-poçt xidməti aktiv deyil. Bərpa linki göndərilməyib.</p>
+    <div className="flex flex-wrap gap-4 font-bold text-brand-700"><Link to="/elaqe">Əlaqə</Link><Link to="/giris">Girişə qayıt</Link></div>
+  </section>;
   return (
     <form onSubmit={onSubmit} className="card mx-auto max-w-md space-y-4 p-6">
       <Seo title={t("Şifrəni unutdum")} />
       <h1 className="text-2xl font-extrabold">{t("Şifrəni unutdum")}</h1>
       <Field label={t("E-poçt")}><input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
-      <Button type="submit">{t("Bərpa linki göndər")}</Button>
+      <Button disabled={busy} type="submit">{busy?"Göndərilir…":t("Bərpa linki göndər")}</Button>
       {link ? <a className="block break-all text-sm font-semibold" href={link}>{link}</a> : null}
     </form>
   );

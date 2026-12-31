@@ -288,7 +288,10 @@ authRouter.post(
         headers: {Authorization:"Bearer "+process.env.SMS_GATEWAY_TOKEN,"Content-Type":"application/json"},
         body:JSON.stringify({to:user.phone, text:"ALVER təsdiq kodu: "+code})
       }).catch(()=>null);
-      if (!response?.ok) throw new HttpError(503,"SMS göndərilmədi");
+      if (!response?.ok) {
+        await prisma.user.updateMany({where:{id:user.id,phoneVerifyHash:sha256(code)},data:{phoneVerifyHash:null,phoneVerifyExp:null}});
+        throw new HttpError(503,"SMS göndərilmədi. Yenidən cəhd edin.");
+      }
     }
     res.json({
       message: "Təsdiq kodu göndərildi",
