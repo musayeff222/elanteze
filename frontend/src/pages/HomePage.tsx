@@ -49,7 +49,7 @@ export function HomePage() {
   return (
     <div className="space-y-6 md:space-y-10">
       <Seo />
-      <section className="relative isolate overflow-hidden rounded-[28px] bg-gradient-to-br from-brand-800 via-brand-700 to-[#14956a] px-4 py-6 text-white md:px-10 md:py-10">
+      <section className="relative isolate overflow-hidden rounded-[28px] bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600 px-4 py-6 text-white md:px-10 md:py-10">
         <svg aria-hidden="true" className="absolute -right-8 top-0 -z-10 hidden h-full w-2/5 lg:block" viewBox="0 0 420 280">
           <circle cx="235" cy="156" r="147" fill="#ffffff" opacity=".08"/>
           <g transform="rotate(12 240 150)"><rect x="165" y="30" width="168" height="222" rx="22" fill="#ffce57"/>

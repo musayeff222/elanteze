@@ -20,3 +20,9 @@ Keep all secrets in the deployment environment. Leave settings empty until the c
 - Set CRON_SECRET privately for the scheduled GET /api/jobs/expiry. A worker must send the matching bearer token. The Vercel schedule is daily at 06:00 UTC and preview traffic also triggers periodic checks. Persistent Node deployments already run hourly checks. Verify actual execution independently before opening production.
 - Do not expose PostgreSQL credentials to the browser. Backups require a separate private destination and a verified restore as described above.
 Set REPORT_BACKUP=on only for a worker with psql and permission to insert a backup marker in "AuditLog". The dashboard flags recorded backups older than 36 hours. This marker records file creation only. Verify restores separately.
+
+## Daily timer for a persistent systemd worker
+
+Use either the crontab above or the timer. Install the app at /srv/elanteze and create a dedicated elanteze-backup service user with read access to the required database and media only. Mount private off-site storage at /var/backups/elanteze and grant the service user write access. Supply the variables above in a root-owned mode 0600 /etc/elanteze/backup.env file with BACKUP_DIR=/var/backups/elanteze. Service and password files must be readable by the service account, outside home directories. Keep the private age key off the worker.
+
+Copy the .service and .timer files in ops to /etc/systemd/system. Run systemctl daemon-reload, then systemctl start elanteze-backup.service. Confirm a restore into an isolated database before enabling the schedule with systemctl enable --now elanteze-backup.timer. Check systemctl list-timers elanteze-backup.timer. The timer runs at 02:15 Baku time and catches up after downtime. It does not run on Vercel.

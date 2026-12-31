@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Elanteze backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 Asia/Baku
+Persistent=true
+Unit=elanteze-backup.service
+
+[Install]
+WantedBy=timers.target

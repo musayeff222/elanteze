@@ -44,7 +44,7 @@ export function ListingPage() {
     queryFn: () => api<{ items: Listing[] }>(`/api/listings/${slug}/similar`),
   });
 
-  useEffect(()=>{setZoom(false);setRating(0);setPhone("");setPhoto(0);setReportOpen(false);setOfferOpen(false)},[slug,user?.id]);
+  useEffect(()=>{setZoom(false);setRating(0);setPhone("");setPhoto(0);setReportOpen(false);setAmount("");setOfferText("");setOfferOpen(false)},[slug,user?.id]);
   useEffect(()=>{
     const item=query.data?.listing;
     if (!item || item.status!=="ACTIVE") return;
@@ -244,6 +244,7 @@ export function ListingPage() {
       {offerOpen ? (
         <Modal title={t("Təklif et")} onClose={() => setOfferOpen(false)}>
           <div className="space-y-3">
+            {listing.price>1&&<div className="flex flex-wrap gap-2" aria-label="Hazır məbləğlər">{[...new Set([.8,.9,.95].map(f=>Math.round(listing.price*f)))].filter(v=>v>=1&&v<listing.price).map(v=><button key={v} type="button" aria-pressed={amount===String(v)} onClick={()=>setAmount(String(v))} className="spec-choice">{v} ₼</button>)}</div>}
             <Field label="Məbləğ (AZN)"><input className={inputClass} type="number" min={1} value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
             <Field label="Mesaj"><textarea className={inputClass} rows={3} value={offerText} onChange={(event) => setOfferText(event.target.value)} /></Field>
             <Button type="button" onClick={sendOffer}>Təklifi göndər</Button>

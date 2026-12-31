@@ -58,6 +58,7 @@ export type ListingImage = {
 };
 
 export type Listing = {
+  renewOnce?:boolean;
   reservedUntil?:string|null;
   id: string;
   publicNumber?: number;
@@ -98,6 +99,7 @@ export type Settings = {
   googleEnabled?:boolean; staging?:boolean; emailEnabled?:boolean; smsEnabled?:boolean;
   maintenance?:boolean;
   siteName: string;
+  themeColor?:string;
   logoUrl: string;
   faviconUrl: string;
   phone: string;
@@ -141,5 +143,5 @@ export type AppNotification = {
   createdAt: string;
 };
 
-export type PageResult<T> = { items: T[]; total: number; page: number; pages: number; limit?: number };
+export type PageResult<T> = { suggestion?:string; items: T[]; total: number; page: number; pages: number; limit?: number };
 

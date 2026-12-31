@@ -11,6 +11,13 @@ import { publicUser } from "../services/serialize";
 
 export const catalogRouter = Router();
 
+catalogRouter.post("/pulse",asyncHandler(async(req,res)=>{
+ const id=req.body?.id;
+ if(typeof id!=="string"||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id))return res.sendStatus(400);
+ await prisma.visitPulse.upsert({where:{id},create:{id},update:{seen:new Date()}});
+ res.status(204).end();
+}));
+
 catalogRouter.get(
   "/categories",
   asyncHandler(async (_req, res) => {

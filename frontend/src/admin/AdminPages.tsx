@@ -203,11 +203,13 @@ type Stats = {
 };
 
 export function AdminDashboard() {
+  const live=useQuery({queryKey:["admin-online"],queryFn:()=>api<{count:number}>("/api/market/online"),refetchInterval:60000,retry:false});
   const query = useQuery({ queryKey: ["admin-stats"], queryFn: () => api<Stats>("/api/admin/stats") });
   if(query.isError) return <button onClick={()=>query.refetch()}>Məlumat yüklənmədi · Yenidən cəhd et</button>;
   if (query.isLoading || !query.data) return <p>Yüklənir...</p>;
   const stats = query.data;
   const cards = [
+    ["Aktiv sessiyalar · son 5 dəq",live.isError?"—":live.data?.count??"…"],
     ["İstifadəçilər", stats.usersTotal],
     ["Aktiv istifadəçilər", stats.usersActive],
     ["Elanlar", stats.listingsTotal],
@@ -820,6 +822,9 @@ export function AdminSettingsPage() {
       }
     }}>
       <PageTitle title="Tənzimləmələr" />
+      <fieldset><legend className="text-sm font-bold">Saytın əsas rəngi</legend>
+      <div className="mt-2 flex flex-wrap gap-2">{[["green","Yaşıl","#0b6244"],["blue","Mavi","#1d4ed8"],["plum","Bənövşəyi","#6d28d9"],["rust","Kərpic","#9a3412"]].map(([key,name,hex])=><button type="button" key={key} className="spec-choice" aria-pressed={(data.themeColor||"green")===key} onClick={()=>set("themeColor",key)}><span className="h-5 w-5 rounded-full" style={{backgroundColor:hex}}/>{name}</button>)}</div>
+      </fieldset>
       {fields.map(([key, label]) => (
         <label key={key} className="block text-sm font-medium">
           {label}

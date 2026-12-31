@@ -8,11 +8,11 @@ export default {
         mist: "#5d6b64",
         paper: "#f3f6f4",
         brand: {
-          50: "#e8f6f0",
-          100: "#c9eadc",
-          600: "#0d7a55",
-          700: "#0b6244",
-          800: "#084833",
+          50: "rgb(var(--brand-50, 232 246 240) / <alpha-value>)",
+          100: "rgb(var(--brand-100, 201 234 220) / <alpha-value>)",
+          600: "rgb(var(--brand-600, 13 122 85) / <alpha-value>)",
+          700: "rgb(var(--brand-700, 11 98 68) / <alpha-value>)",
+          800: "rgb(var(--brand-800, 8 72 51) / <alpha-value>)",
         },
         ambercta: "#e39b12",
       },
@@ -26,3 +26,4 @@ export default {
   },
   plugins: [],
 };
+

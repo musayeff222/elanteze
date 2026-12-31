@@ -170,3 +170,9 @@ body:has(.ad-editor) .fixed.bottom-20{bottom:calc(82px + env(safe-area-inset-bot
  .sheet-main,.listing-sheet .editor-head+section,[role=dialog][aria-label=Menyu],main>.space-y-10{animation:openSheet .19s ease-out}
  .card:active{transition:box-shadow .12s ease-out}
 }
+
+:root[data-palette="blue"]{--brand-50: 239 246 255;--brand-100: 219 234 254;--brand-600: 37 99 235;--brand-700: 29 78 216;--brand-800: 30 64 175;}
+
+:root[data-palette="plum"]{--brand-50: 245 243 255;--brand-100: 237 233 254;--brand-600: 124 58 237;--brand-700: 109 40 217;--brand-800: 91 33 182;}
+
+:root[data-palette="rust"]{--brand-50: 255 247 237;--brand-100: 255 237 213;--brand-600: 194 65 12;--brand-700: 154 52 18;--brand-800: 124 45 18;}

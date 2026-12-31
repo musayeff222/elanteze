@@ -49,6 +49,14 @@ export function ListingActions({listing}:{listing:Listing}){
  const {user}=useAuth(),client=useQueryClient(),{push}=useToast();
  const [busy,setBusy]=useState(false);
  const reply=useQuery({queryKey:["reply",listing.user?.id],enabled:!!listing.user,queryFn:()=>api<{minutes:number|null}>("/api/market/reply/"+listing.user?.id)});
+ async function renew(enabled:boolean){
+  setBusy(true);
+  try{
+   await api("/api/market/renew/"+listing.id,{method:"PUT",body:JSON.stringify({enabled})});
+   await client.invalidateQueries({queryKey:["listing"]});
+   push(enabled?"Bir dəfə avtomatik yenilənəcək":"Avtomatik yenilənmə söndürüldü");
+  }catch(e){push((e as Error).message)}finally{setBusy(false)}
+ }
  async function reserve(hours:number){
   setBusy(true);
   try{
@@ -63,6 +71,8 @@ export function ListingActions({listing}:{listing:Listing}){
  {listing.reservedUntil&&Date.parse(listing.reservedUntil)>Date.now()&&<p className="rounded-xl bg-amber-100 p-3 font-bold text-amber-900">Rezervdə · {new Date(listing.reservedUntil).toLocaleString("az-AZ")} tarixinədək</p>}
  {listing.status==="ACTIVE"&&listing.user?.id===user?.id&&!!user&&<details><summary className="cursor-pointer font-bold">Rezervi idarə et</summary>
  <p className="my-2">Rezerv müddətində yeni qiymət təklifləri dayandırılır.</p><div className="flex flex-wrap gap-2">{[1,6,24,0].map(h=><button key={h} disabled={busy} className="rounded-lg border p-2" onClick={()=>reserve(h)}>{h?h+" saat":"Ləğv et"}</button>)}</div></details>}
+ {listing.status==="ACTIVE"&&user?.role==="USER"&&listing.user?.id===user.id&&<label className="flex items-start gap-2 rounded-xl bg-paper p-3">
+ <input type="checkbox" disabled={busy} className="mt-1 h-4 w-4 accent-brand-700" checked={!!listing.renewOnce} onChange={e=>renew(e.target.checked)}/><span>Müddət bitəndə bir dəfə yenilə<small className="block">Yalnız pulsuz kateqoriyalarda. Balansdan pul çıxılmır.</small></span></label>}
  <ShareCode slug={listing.slug}/></div>
 }
 

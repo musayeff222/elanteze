@@ -1,0 +1,3 @@
+ALTER TABLE "Listing" ADD COLUMN "renewOnce" BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE "VisitPulse" ("id" TEXT PRIMARY KEY, "seen" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "VisitPulse_seen_idx" ON "VisitPulse" ("seen");

@@ -44,6 +44,7 @@ export function serializeListing(
     currency: listing.currency,
     condition: listing.condition,
     status: listing.status,
+    renewOnce:options?.ownerView?listing.renewOnce:undefined,
     reservedUntil:listing.status==="ACTIVE"&&listing.reservedUntil&&listing.reservedUntil>new Date()?listing.reservedUntil:null,
     brand: listing.brand, specs:listing.specs,
     phone: options?.showPhone ? listing.phone : undefined,

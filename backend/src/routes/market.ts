@@ -90,6 +90,17 @@ market.get("/reply/:id",run(async(req,res)=>{
  res.json({minutes:rows.length>=3?Math.max(1,Math.round(rows.reduce((a,b)=>a+b.seconds,0)/rows.length/60)):null});
 }));
 market.use(requireAuth);
+market.put("/renew/:id",requireRole("USER"),run(async(req,res)=>{
+ const renewOnce=z.boolean().parse(req.body.enabled);
+ const changed=await prisma.listing.updateMany({where:{id:req.params.id,userId:req.user!.id,status:"ACTIVE",expiresAt:{gt:new Date()},
+  ...(renewOnce?{category:{testFee:0,isActive:true}}:{})},data:{renewOnce}});
+ if(!changed.count)throw new HttpError(409,"Yalnız öz aktiv və pulsuz elanınızı yeniləyə bilərsiniz");
+ res.json({renewOnce});
+}));
+market.get("/online",admin,run(async(_req,res)=>{
+ const count=await prisma.visitPulse.count({where:{seen:{gte:new Date(Date.now()-300000)}}});
+ res.set("Cache-Control","no-store").json({count});
+}));
 market.get("/my-reports",run(async(req,res)=>{
  const page=Math.max(1,Math.min(10000,parseInt(String(req.query.page))||1));
  const rows=await prisma.report.findMany({where:{reporterId:req.user!.id},select:{id:true,status:true,adminNote:true,updatedAt:true,listing:{select:{title:true}}},orderBy:[{updatedAt:"desc"},{id:"desc"}],skip:(page-1)*10,take:11});

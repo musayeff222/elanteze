@@ -176,6 +176,7 @@ export function SearchPage() {
         <div>
           {listings.isError && <button onClick={() => listings.refetch()}>Axtarış alınmadı. Yenidən cəhd et</button>}
           {listings.isLoading ? <FullSpinner /> : null}
+          {listings.data?.suggestion&&<button type="button" onClick={()=>setParam("q",listings.data!.suggestion!)} className="w-full rounded-xl bg-brand-50 p-4 text-left text-brand-800">Bunu nəzərdə tuturdunuz? <b className="underline">{listings.data.suggestion}</b></button>}
           {listings.data && listings.data.items.length === 0 ? <Empty title={t("Elan tapılmadı")} text={t("Filteri dəyişib yenidən yoxlayın.")} /> : null}
           {listings.data ? <ListingGrid items={listings.data.items} /> : null}
           {listings.data ? (

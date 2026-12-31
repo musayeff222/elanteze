@@ -715,3 +715,56 @@ it("checks reservations, seller activity, campaign deduplication, expiring passe
  expect((await prisma.user.findUniqueOrThrow({where:{email}})).testCredit).toBe(2400);
  }finally{if(old===undefined)delete process.env.STAGING_MODE;else process.env.STAGING_MODE=old}
 });
+
+it("restricts free renewal to owners and extends exactly once under concurrent jobs",async()=>{
+ const email="member"+stamp+"@alver.test",client=request.agent(app);
+ await client.post("/api/auth/login").send({email,password}).expect(200);
+ const ad=await prisma.listing.findUniqueOrThrow({where:{slug:"test-"+stamp}});
+ const url="/api/market/renew/"+ad.id;
+ await client.put(url).send({enabled:true}).expect(409);
+ await prisma.category.update({where:{id:categoryId},data:{testFee:0}});
+ const outsider=request.agent(app),outsiderEmail="outside"+stamp+"@alver.test";
+ await prisma.user.create({data:{firstName:"Test",lastName:"Other",email:outsiderEmail,phone:"+99477"+String(stamp).slice(-7),passwordHash:await hashPassword(password),emailVerified:true}});
+ await outsider.post("/api/auth/login").send({email:outsiderEmail,password}).expect(200);
+ await outsider.put(url).send({enabled:true}).expect(409);
+ await client.put(url).send({enabled:true}).expect(200);
+ await client.put(url).send({enabled:false}).expect(200);
+ await client.put(url).send({enabled:true}).expect(200);
+ const expire=()=>prisma.listing.update({where:{id:ad.id},data:{expiresAt:new Date(Date.now()-3000)}});
+ const {runExpiryJob}=await import("../src/services/listings");
+ await expire();
+ await Promise.all([runExpiryJob(),runExpiryJob()]);
+ const next=await prisma.listing.findUniqueOrThrow({where:{id:ad.id}});
+ expect(next.status).toBe("ACTIVE");
+ expect(next.renewOnce).toBe(false);
+ expect(+next.expiresAt).toBeGreaterThan(Date.now());
+ expect(await prisma.notification.count({where:{userId:ad.userId,title:"Elan yeniləndi"}})).toBe(1);
+ await expire();await runExpiryJob();
+ expect((await prisma.listing.findUniqueOrThrow({where:{id:ad.id}})).status).toBe("EXPIRED");
+});
+it("counts unique recent sessions, checks permissions, settings, spelling and sitemap",async()=>{
+ const id=crypto.randomUUID();
+ const owner=request.agent(app);
+ await owner.post("/api/auth/login").send({email:"owner"+stamp+"@alver.test",password}).expect(200);
+ await request(app).get("/api/market/online").expect(401);
+ const ordinary=request.agent(app);await ordinary.post("/api/auth/login").send({email:"member"+stamp+"@alver.test",password}).expect(200);
+ await ordinary.get("/api/market/online").expect(403);
+ await request(app).post("/api/pulse").send({id:"invalid"}).expect(400);
+ for(let n=0;n<2;n++)await request(app).post("/api/pulse").send({id}).expect(204);
+ expect((await owner.get("/api/market/online").expect(200)).body.count).toBe(1);
+ await prisma.visitPulse.update({where:{id},data:{seen:new Date(Date.now()-360000)}});
+ expect((await owner.get("/api/market/online").expect(200)).body.count).toBe(0);
+ await owner.patch("/api/admin/settings").send({themeColor:"blue"}).expect(200);
+ expect((await request(app).get("/api/settings")).body.themeColor).toBe("blue");
+ await owner.patch("/api/admin/settings").send({themeColor:"invalid"}).expect(400);
+ const ad=await prisma.listing.update({where:{slug:"test-"+stamp},data:{status:"ACTIVE",title:"Samsung Galaxy",expiresAt:new Date(Date.now()+86400000)}});
+ expect((await request(app).get("/api/listings?q=Samsugn").expect(200)).body.suggestion).toBe("Samsung");
+ const xml=(await request(app).get("/sitemap.xml").expect(200)).text;
+ expect(xml).toContain("/kateqoriya/telefon");
+ expect(xml).toContain("/elan/"+ad.slug);
+});
+it("serves 100 local public reads in batches of 10",async()=>{
+ const start=Date.now();
+ for(let i=0;i<10;i++)await Promise.all(Array.from({length:10},(_,n)=>request(app).get(["/api/home","/api/listings","/api/categories","/api/settings","/api/banners"][n%5]).expect(200)));
+ console.log("Local reads (100, concurrency 10) ms",Date.now()-start);
+});

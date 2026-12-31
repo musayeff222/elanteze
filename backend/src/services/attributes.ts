@@ -339,6 +339,32 @@ for(const model of ["iPhone SE (1st generation)","iPhone 6s","iPhone 6s Plus"])p
 phone("Apple","iPhone 6",["16 GB","32 GB","64 GB","128 GB"],["Space Gray","Silver","Gold"],"2014");
 phone("Apple","iPhone 6 Plus",["16 GB","64 GB","128 GB"],["Space Gray","Silver","Gold"],"2014");
 
+// Google Pixel hardware specs, https://support.google.com/pixelphone/answer/7158570
+// Combined markets. Storage options vary by region.
+const pixelSpecs:[string,number,string,string][]=[
+ ["6a",6,"128","Chalk,Charcoal,Sage"],
+ ["7",8,"128 256","Obsidian,Snow,Lemongrass"],
+ ["7 Pro",12,"128 256 512","Obsidian,Snow,Hazel"],
+ ["7a",8,"128","Charcoal,Snow,Sea,Coral"],
+ ["Fold",12,"256 512","Obsidian,Porcelain"],
+ ["8",8,"128 256","Obsidian,Hazel,Rose,Mint"],
+ ["8 Pro",12,"128 256 512 1024","Obsidian,Porcelain,Bay,Mint"],
+ ["8a",8,"128 256","Obsidian,Porcelain,Bay,Aloe"],
+ ["9",12,"128 256","Obsidian,Porcelain,Wintergreen,Peony"],
+ ["9 Pro",16,"128 256 512 1024","Obsidian,Porcelain,Hazel,Rose Quartz"],
+ ["9 Pro XL",16,"128 256 512 1024","Obsidian,Porcelain,Hazel,Rose Quartz"],
+ ["9 Pro Fold",16,"256 512","Obsidian,Porcelain"],
+ ["9a",8,"128 256","Obsidian,Porcelain,Iris,Peony"],
+ ["10",12,"128 256","Indigo,Frost,Lemongrass,Obsidian"],
+ ["10 Pro",16,"128 256 512 1024","Moonstone,Jade,Porcelain,Obsidian"],
+ ["10 Pro XL",16,"256 512 1024","Moonstone,Jade,Porcelain,Obsidian"],
+ ["10 Pro Fold",16,"256 512 1024","Moonstone,Jade"]
+];
+for(const [name,ram,storage,colors] of pixelSpecs){
+ const capacities=storage.split(" ").map(n=>n==="1024"?"1 TB":n+" GB");
+ phone("Google","Pixel "+name,capacities,colors.split(","),"",capacities.map(()=>String(ram)));
+}
+
 import {families} from "./modelNames";
 for(const [brand,prefix,suffixes] of families){
  if(!phones.brands.includes(brand))phones.brands.push(brand);

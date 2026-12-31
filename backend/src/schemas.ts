@@ -195,6 +195,7 @@ export const reportAdminSchema = z.object({
 export const settingsSchema = z.object({
   body: z.object({
     siteName: z.string().trim().min(2).max(40).optional(),
+    themeColor:z.enum(["green","blue","plum","rust"]).optional(),
     logoUrl: z.string().max(300).optional(),
     faviconUrl: z.string().max(300).optional(),
     phone: z.string().max(30).optional(),

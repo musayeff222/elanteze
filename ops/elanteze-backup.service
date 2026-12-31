@@ -1,0 +1,16 @@
+[Unit]
+Description=Encrypted Elanteze PostgreSQL and media backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=elanteze-backup
+EnvironmentFile=/etc/elanteze/backup.env
+ExecStart=/usr/bin/bash /srv/elanteze/ops/backup.sh
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+ReadWritePaths=/var/backups/elanteze
+UMask=0077

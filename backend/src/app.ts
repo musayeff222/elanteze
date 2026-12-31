@@ -76,13 +76,16 @@ export function createApp(shell?: string) {
       const listings = await prisma.listing.findMany({
         where: publicListing(),
         select: { slug: true, updatedAt: true },
-        take: 49999,
+        take: 48999,
         orderBy: { updatedAt: "desc" },
       });
-      const urls = listings
+      const categories=await prisma.category.findMany({where:{isActive:true,parentId:null},select:{slug:true},take:1000});
+      const root=config.frontendUrl.replace(/\/$/,"");
+      const pages=[root+"/",...categories.map(c=>root+"/kateqoriya/"+encodeURIComponent(c.slug))].map(url=>"<url><loc>"+url+"</loc></url>").join("");
+      const urls = pages+listings
         .map(
           (listing) =>
-            `<url><loc>${config.frontendUrl}/elan/${listing.slug}</loc><lastmod>${listing.updatedAt.toISOString()}</lastmod></url>`,
+            `<url><loc>${root}/elan/${encodeURIComponent(listing.slug)}</loc><lastmod>${listing.updatedAt.toISOString()}</lastmod></url>`,
         )
         .join("");
       res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);

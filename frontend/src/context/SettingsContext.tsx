@@ -20,6 +20,28 @@ const SettingsContext = createContext<{ settings: Settings; reload: () => void }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(fallback);
+  useEffect(()=>{
+    document.documentElement.dataset.palette=settings.themeColor||"green";
+  },[settings.themeColor]);
+  useEffect(()=>{
+    if(!window.crypto?.randomUUID)return;
+    let id=crypto.randomUUID();
+    try{
+      const key="alver_visit";
+      const saved=sessionStorage.getItem(key);
+      if(saved)id=saved as typeof id;else sessionStorage.setItem(key,id);
+    }catch{}
+    let last=0;
+    function ping(){
+      if(document.hidden||Date.now()-last<60000||/^\/admin(\/|$)/.test(location.pathname))return;
+      last=Date.now();
+      void fetch("/api/pulse",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})}).catch(()=>{});
+    }
+    ping();
+    const timer=setInterval(ping,90000);
+    document.addEventListener("visibilitychange",ping);
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",ping)};
+  },[]);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -45,3 +67,4 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 export function useSettings() {
   return useContext(SettingsContext);
 }
+

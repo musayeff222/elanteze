@@ -38,7 +38,8 @@ listingRouter.get(
       sellerId: query.sellerId,
       userId: req.user?.id,
     });
-    res.json(result);
+    const suggestion=!result.total&&query.q&&result.page===1?await (await import("../services/spelling")).correction(query.q):undefined;
+    res.json({...result,suggestion});
   }),
 );
 

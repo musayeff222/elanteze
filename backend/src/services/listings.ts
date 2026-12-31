@@ -489,8 +489,20 @@ export async function runExpiryJob() {
     });
 
   }
-  await prisma.listing.updateMany({
-    where: { status: "ACTIVE", expiresAt: { lte: now } },
-    data: { status: "EXPIRED" },
+  const due={status:"ACTIVE" as const,expiresAt:{lte:now}};
+  const queued=await prisma.listing.findMany({where:{...due,renewOnce:true},take:100,
+    select:{id:true,userId:true,title:true,category:{select:{durationDays:true}}}});
+  for(const ad of queued)await prisma.$transaction(async tx=>{
+    const valid={...due,id:ad.id,renewOnce:true};
+    const renewal=await tx.listing.updateMany({where:{...valid,user:{isBlocked:false,deletedAt:null,role:"USER"},
+      category:{isActive:true,testFee:0},OR:[{subcategoryId:null},{subcategory:{isActive:true}}]},
+      data:{renewOnce:false,expiryNotified:false,expiresAt:new Date(+now+(ad.category.durationDays??config.listingTtlDays)*86400000)}});
+    if(!renewal.count){
+      await tx.listing.updateMany({where:valid,data:{status:"EXPIRED",renewOnce:false}});
+      return;
+    }
+    await tx.notification.create({data:{userId:ad.userId,type:"ANNOUNCEMENT",title:"Elan yeniləndi",body:ad.title+" elanının müddəti bir dəfə pulsuz uzadıldı.",link:"/hesab"}});
   });
+  await prisma.listing.updateMany({where:{...due,renewOnce:false},data:{status:"EXPIRED"}});
+  await prisma.visitPulse.deleteMany({where:{seen:{lt:new Date(+now-300000)}}});
 }

@@ -45,10 +45,19 @@ export async function saveImage(buffer: Buffer, listing=false): Promise<{ url: s
   const thumbName = `${id}_thumb.webp`;
 
   const mark=listing && Math.min(meta.width||0,meta.height||0)>=200;
+  let logo:Buffer|undefined;
+  if(mark){
+    const setting=await prisma.siteSetting.findUnique({where:{key:"logoUrl"}});
+    const file=setting?.value.match(/^\/uploads\/([a-f0-9]{32}\.webp)$/)?.[1];
+    if(file)try{
+      const bytes=process.env.UPLOAD_STORAGE==="database"?(await prisma.stagingUpload.findUnique({where:{name:file}}))?.data:await fs.readFile(path.join(config.uploadDir,file));
+      if(bytes)logo=await sharp(Buffer.from(bytes)).resize(96,36,{fit:"contain",background:"#ffffffcd"}).png().toBuffer();
+    }catch{ /* Keep the default watermark if the logo has been removed. */ }
+  }
   const full = await sharp(buffer, { limitInputPixels: 20_000_000 })
     .rotate()
     .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
-    .composite(mark?[{input:Buffer.from('<svg width="100" height="32" xmlns="http://www.w3.org/2000/svg"><rect width="94" height="26" rx="7" fill="#063" opacity=".57"/><text x="15" y="19" font-family="sans-serif" font-size="16" font-weight="bold" fill="white">ALVER</text></svg>'),gravity:"southeast"}]:[])
+    .composite(mark?[{input:logo??Buffer.from('<svg width="100" height="32" xmlns="http://www.w3.org/2000/svg"><rect width="94" height="26" rx="7" fill="#063" opacity=".57"/><text x="15" y="19" font-family="sans-serif" font-size="16" font-weight="bold" fill="white">ALVER</text></svg>'),gravity:"southeast"}]:[])
     .webp({ quality: 80 })
     .toBuffer();
   await storeUpload(filename, full, "image/webp");

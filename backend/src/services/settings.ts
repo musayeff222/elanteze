@@ -2,6 +2,7 @@ import { prisma } from "../lib/prisma";
 
 export const DEFAULT_SETTINGS: Record<string, string> = {
   siteName: "ALVER",
+  themeColor:"green",
   logoUrl: "",
   faviconUrl: "",
   phone: "+994501112233",
@@ -31,6 +32,7 @@ export async function getPublicSettings() {
     emailEnabled: !!process.env.SMTP_HOST || process.env.NODE_ENV !== "production",
     smsEnabled: !!(process.env.SMS_GATEWAY_URL?.startsWith("https://") && process.env.SMS_GATEWAY_TOKEN) || process.env.NODE_ENV !== "production",
     siteName: settings.siteName,
+    themeColor:settings.themeColor,
     logoUrl: settings.logoUrl,
     faviconUrl: settings.faviconUrl,
     phone: settings.phone,

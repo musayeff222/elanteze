@@ -201,6 +201,7 @@ model Category {
 }
 
 model Listing {
+  renewOnce Boolean @default(false)
   reservedUntil DateTime?
   specs Json @default("{}")
   selfHidden Boolean @default(false)
@@ -528,4 +529,10 @@ model PanelEntry {
   updatedAt DateTime @updatedAt
   @@index([userId,createdAt])
   @@index([kind,state])
+}
+
+model VisitPulse {
+  id String @id
+  seen DateTime @default(now())
+  @@index([seen])
 }
