@@ -1,3 +1,4 @@
+import { AreaPicker } from "../components/AreaPicker";
 import { SaveSearch } from "../components/MarketTools";
 import { t } from "../i18n";
 import { useQuery } from "@tanstack/react-query";
@@ -22,7 +23,7 @@ export function SearchPage() {
     if(!mobileFilters)return;
     const old=document.body.style.overflow;
     document.body.style.overflow="hidden";
-    const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setMobileFilters(false)};
+    const close=(e:KeyboardEvent)=>{if(e.key==="Escape" && !document.querySelector("dialog[open]"))setMobileFilters(false)};
     window.addEventListener("keydown",close);
     return ()=>{document.body.style.overflow=old;window.removeEventListener("keydown",close)};
   },[mobileFilters]);
@@ -76,7 +77,7 @@ export function SearchPage() {
     if(["kateqoriya","alt"].includes(key)){next.delete("specs");next.delete("brend");
     if(key==="alt"&&category==="telefon"&&value)next.set("brend",value==="iphone"?"Apple":value==="samsung"?"Samsung":value==="xiaomi"?"Xiaomi":"");}
     if (key !== "sehife") next.delete("sehife");
-    if(key==="kateqoriya" && slug) navigate("/axtaris?"+next.toString()); else setParams(next);
+    if(key==="kateqoriya" && slug) navigate("/axtaris?"+next.toString()); else setParams(next,{replace:key==="rayon"});
   }
 
   function onSearch(event: FormEvent) {
@@ -119,12 +120,8 @@ export function SearchPage() {
               <option value="">{t("Hamısı")}</option>
               {categories.data.items.find(c=>c.slug===category)?.children?.map(c=><option key={c.id} value={c.slug}>{c.name}</option>)}
             </select>:null}
-            <select aria-label={t("Şəhər və ya kənd")} className={inputClass} value={params.get("rayon") || ""} onChange={(event) => setParam("rayon", event.target.value)}>
-              <option value="">{t("Bütün Bərdə")}</option>
-              {selectedCity?.districts?.map((item) => (
-                <option key={item.id} value={item.slug}>{item.name}</option>
-              ))}
-            </select>
+            <AreaPicker mode="filter" areas={selectedCity?.districts} value={params.get("rayon") || ""}
+              className={inputClass} onSelect={value=>setParam("rayon",value)}/>
             <select className={inputClass} value={params.get("veziyyet") || ""} onChange={(event) => setParam("veziyyet", event.target.value)}>
               <option value="">{t("Vəziyyət")}</option>
               {Object.entries(conditionLabel).map(([value, label]) => (

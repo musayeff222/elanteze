@@ -1,3 +1,4 @@
+import { AreaPicker } from "../components/AreaPicker";
 import { t } from "../i18n";
 import {Quality,Estimate} from "../components/Commerce";
 import {useSettings} from "../context/SettingsContext";
@@ -157,7 +158,11 @@ function ListingEditor({ initialId }: { initialId: string }) {
   }, [ready, baseline, snapshot]);
   const dirty = baseline !== undefined && baseline !== snapshot;
   const pending = dirty || !!uploads || busy;
-  const blocker = useBlocker(() => !leaving.current && pending);
+  const blocker = useBlocker(({currentLocation:a,nextLocation:b}) => {
+    const withinEditor = a.pathname === b.pathname && a.search === b.search &&
+      (a.hash === "#erazi" || b.hash === "#erazi");
+    return !withinEditor && !leaving.current && pending;
+  });
   const blocked = blocker.state === "blocked";
   useEffect(() => {
     if (!pending) return;
@@ -626,19 +631,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
                 <Estimate category={categoryId} brand={brand} model={specs.Model||""} condition={condition} storage={specs["Yaddaş"]||""} apply={setPrice}/>
                 {!!city?.districts?.length && (
                 <Field label={t("Şəhər və ya kənd")}>
-                  <select
-                    className={inputClass}
-                    value={districtId}
-                    onChange={(event) => setDistrictId(event.target.value)}
-                    required={Boolean(city?.districts?.length)}
-                  >
-                    <option value="">Seçin</option>
-                    {city?.districts?.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
+                  <AreaPicker mode="editor" areas={city.districts} value={districtId} onSelect={setDistrictId} className="min-h-11 py-2 text-base"/>
                 </Field>
                 )}
           </section>

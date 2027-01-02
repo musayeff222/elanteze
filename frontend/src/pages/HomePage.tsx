@@ -1,8 +1,9 @@
+import { AreaPicker } from "../components/AreaPicker";
 import { MapPin, Search } from "lucide-react";
 import { t } from "../i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { ListingGrid } from "../components/ListingCard";
 import { Seo } from "../components/Seo";
@@ -28,6 +29,7 @@ export function HomePage() {
     try {const v=JSON.parse(localStorage.getItem("alver_seen")||"[]");return Array.isArray(v)?v.slice(0,8):[]} catch{return []}
   });
   const recent=useQuery({queryKey:["recent",seen],enabled:seen.length>0,queryFn:()=>api<{items:Listing[]}>("/api/listings/recent?ids="+encodeURIComponent(seen.join(",")))});
+  const navigate = useNavigate();
   const city = "berde";
   const locations = useQuery({queryKey:["cities"],queryFn:()=>api<{items:City[]}>("/api/cities")});
   const query = useQuery({
@@ -83,12 +85,10 @@ export function HomePage() {
       ) : null}
 
       {!data.hidden?.includes("cities") && <section className="card flex items-center justify-between gap-3 p-3">
-        <label htmlFor="area" className="flex items-center gap-2 text-sm font-bold"><MapPin size={18}/>{t("Şəhər və ya kənd")}</label>
-        <select id="area" className="max-w-[55%] rounded-xl border bg-white p-3 text-sm"
-          value="" onChange={e=>{if(e.target.value) window.location.assign("/axtaris?seher=berde&rayon="+encodeURIComponent(e.target.value));}}>
-          <option value="">{t("Bütün Bərdə")}</option>
-          {locations.data?.items[0]?.districts?.map(d=><option key={d.id} value={d.slug}>{d.name}</option>)}
-        </select>
+        <span className="flex items-center gap-2 text-sm font-bold"><MapPin size={18}/>{t("Şəhər və ya kənd")}</span>
+        <AreaPicker mode="home" areas={locations.data?.items[0]?.districts} value=""
+          className="max-w-[55%] rounded-xl border bg-white p-3 text-sm"
+          onSelect={slug=>navigate("/axtaris?seher=berde"+(slug?"&rayon="+encodeURIComponent(slug):""),{replace:true})}/>
       </section>}
       <section hidden={data.hidden?.includes("categories")}>
         <h2 className="mb-4 text-xl font-bold">{t("Kateqoriyalar")}</h2>

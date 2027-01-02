@@ -1,4 +1,7 @@
 const dictionary:Record<string,string[]> = {
+ "Nəticə tapılmadı": ["Sonuç bulunamadı","Ничего не найдено","No results found"],
+ "Geri": ["Geri","Назад","Back"],
+ "Kənd axtar": ["Köy ara","Поиск села","Search villages"],
  "Axtardığın hər şey": ["Aradığın her şey","Всё, что вы ищете,","Everything you need"],
  "Bərdədə!": ["Berde’de!","в Барде!","in Barda!"],
  "Bərdə elanları": ["Berde ilanları","Объявления Барды","Barda listings"],
