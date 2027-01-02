@@ -781,7 +781,7 @@ it("resolves Magic7 Pro capacities, RAM and colors in saved phone catalogs",asyn
  await expect(validate("1 TB","12 GB")).rejects.toThrow("RAM");
  const row=await prisma.siteSetting.findUniqueOrThrow({where:{key:"form:telefon"}});
  try{
-  const blank=cfg.models.find(m=>m.fields.some(f=>f.label==="Yaddaş"&&!f.options.length))!;
+  const blank={fields:["Yaddaş","Rəng","RAM","Buraxılış ili"].map((label,i)=>({label,required:i<2,options:[] as string[]}))};
   const save=()=>prisma.siteSetting.update({where:{key:row.key},data:{value:JSON.stringify(cfg)}});
   item.fields=blank.fields;item.pairs=[];
   await save();
@@ -790,4 +790,25 @@ it("resolves Magic7 Pro capacities, RAM and colors in saved phone catalogs",asyn
   await save();
   expect((await formFor("telefon")).models.find(m=>m.name===item.name)?.fields[0].options).toEqual(["512 GB"]);
  }finally{await prisma.siteSetting.update({where:{key:row.key},data:{value:row.value}})}
+});
+
+it("has model-specific memory, RAM, colours and year for the entire phone catalog",async()=>{
+ const {formFor,schema,validateSpecs}=await import("../src/services/attributes");
+ const {families}=await import("../src/services/modelNames");
+ const cfg=schema.parse(await formFor("telefon"));
+ expect(cfg.models).toHaveLength(704);
+ const keys=new Set(cfg.models.map(m=>m.brand+"/"+m.name));
+ for(const [brand,prefix,tail] of families)for(const suffix of tail.split(" "))
+   expect(keys.has(brand+"/"+prefix+suffix.replace(/_/g," "))).toBe(true);
+ for(const m of cfg.models){
+   const options=(key:string)=>m.fields.find(f=>f.label===key)?.options||[];
+   for(const key of ["Yaddaş","RAM","Rəng","Buraxılış ili"])expect(options(key).length,m.name+key).toBeGreaterThan(0);
+   expect(options("Buraxılış ili")[0]).toMatch(/^20[0-9]{2}$/);
+   expect(m.pairs.length,m.name).toBeGreaterThan(0);
+   expect(m.pairs.every(([s,r])=>/^\d+ (GB|TB)$/.test(s)&&/^[0-9.]+ (GB|MB)$/.test(r)),m.name).toBe(true);
+ }
+ const good={Model:"Galaxy A52","Yaddaş":"128 GB",RAM:"6 GB","Rəng":"Awesome Blue"};
+ await validateSpecs("telefon","samsung","Samsung",good);
+ await expect(validateSpecs("telefon","samsung","Samsung",{...good,"Yaddaş":"1 TB"})).rejects.toThrow();
+ await expect(validateSpecs("telefon","samsung","Samsung",{...good,"Rəng":"Fake"})).rejects.toThrow();
 });

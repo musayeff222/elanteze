@@ -96,7 +96,9 @@ function color(name: string) {
     "peacock blue": "#0b7889",
     "emerald green": "#317962",
   };
-  return precise[s] || colors[s.split(" ").pop()!] || (/^#[0-9a-f]{6}$/.test(s) ? s : "#d6d9de");
+  const plain=s.replace(/\s*\([^)]*\)/g,"").trim();
+  const shades:Spec={obsidian:"#252629",porcelain:"#ece9df",hazel:"#7e8985",snow:"#f5f5f5",charcoal:"#484848",grey:"#92989a",coral:"#f27965",cream:"#ede4d4",bay:"#749be1",bronze:"#b68469",copper:"#b97858",lime:"#bedb77",phantom:"#444",cyan:"#52c3dc",brown:"#86644b",beige:"#cebfa5",ocean:"#317c99",peach:"#f7b997",lemon:"#f5df73",iceblue:"#c3d7ec",prism:"#cbd8d8",aurora:"#7dbec7",titanium:"#bdb4a8"};
+  return precise[s] || plain.split(/[ /-]/).reverse().map(k=>colors[k]||shades[k]).find(Boolean) || (/^#[0-9a-f]{6}$/.test(s) ? s : "#d6d9de");
 }
 export function Picker({
   label,
@@ -105,6 +107,7 @@ export function Picker({
   onChange,
   free = false,
   clear = false,
+  row = false,
 }: {
   label: string;
   value: string;
@@ -112,6 +115,7 @@ export function Picker({
   onChange: (v: string) => void;
   free?: boolean;
   clear?: boolean;
+  row?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     [q, setQ] = useState("");
@@ -127,7 +131,7 @@ export function Picker({
       <button
         aria-label={label}
         type="button"
-        className={inputClass + " flex items-center justify-between gap-2 text-left"}
+        className={row?"cat-line variant-row":inputClass + " flex items-center justify-between gap-2 text-left"}
         onClick={() => {
           setQ("");
           dialog.current?.showModal();
@@ -135,13 +139,13 @@ export function Picker({
         }}
       >
         <span className="min-w-0">
-          <span className="block text-xs text-mist">{label}</span>
+          <span className="block text-xs text-mist">{label}{row?" *":""}</span>
           <strong className="block truncate">{value || (clear ? "Hamısı" : "Seçin")}</strong>
         </span>
         <ChevronDown size={17} />
       </button>
       <dialog
-        className="spec-picker"
+        className="spec-picker" aria-label={label}
         ref={dialog}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current.close();
@@ -183,8 +187,8 @@ export function Picker({
                 className="flex w-full items-center justify-between border-b border-black/5 px-1 py-3 text-left hover:text-brand-700"
                 onClick={() => select(v)}
               >
-                {v}
-                {v === value && <Check size={18} />}
+                <span>{v}</span>
+                {v === value ? <Check size={18} /> : row?<span className="h-4 w-4 rounded-full border border-current opacity-30"/>:null}
               </button>
             ))}
             {free && q.trim() && !items.includes(q.trim()) && (
@@ -222,12 +226,7 @@ export function Attributes({
     "Mühərrik (L)":["1.0","1.2","1.4","1.5","1.6","1.8","2.0","2.5","3.0","3.5"],
     "Otaq sayı":["1","2","3","4","5","6"]
   };
-  const general:Record<string,string[]>={
-    "Yaddaş":["4 GB","8 GB","16 GB","32 GB","64 GB","128 GB","256 GB","512 GB","1 TB","2 TB"],
-    RAM:["1 GB","2 GB","3 GB","4 GB","6 GB","8 GB","12 GB","16 GB","18 GB","24 GB"],
-    "Rəng":["Qara","Ağ","Boz","Gümüşü","Qızılı","Mavi","Göy","Yaşıl","Qırmızı","Çəhrayı","Bənövşəyi","Sarı","Narıncı","Qəhvəyi","Bej"],
-    "Buraxılış ili":Array.from({length:35},(_,i)=>String(new Date().getFullYear()-i))
-  };
+  const handset=phone&&!filter;
   const models = config.models.filter((m) => m.brand === brand);
   const fields = fieldsFor(config, brand, specs);
   function update(b: string, s: Spec) {
@@ -239,11 +238,11 @@ export function Attributes({
     change(b, s);
   }
   return (
-    <div className="space-y-4">
+    <div className={handset?"phone-variants":"space-y-4"}>
       {!!config.brands.length ? (
-        <div className={filter ? "space-y-3" : "grid gap-3 sm:grid-cols-2"}>
+        <div className={handset?"variant-selectors":filter ? "space-y-3" : "grid gap-3 sm:grid-cols-2"}>
           <Picker
-            label="Marka"
+            label="Marka" row={handset}
             items={config.brands}
             value={brand}
             free={!phone}
@@ -254,7 +253,7 @@ export function Attributes({
           />
           {brand ? (
             <Picker
-              label="Model"
+              label="Model" row={handset}
               items={models.map((m) => m.name)}
               value={specs.Model || ""}
               free={!phone}
@@ -279,7 +278,7 @@ export function Attributes({
           />
         )
       )}
-      {phone&&specs.Model&&fields.some(f=>f.label==="Yaddaş"&&!f.options.length)&&<p className="text-sm text-mist">Ümumi seçimlər · Cihazınıza uyğun göstəriciləri seçin.</p>}
+
       {fields.map((f) => {
         const value = specs[f.label] || "";
         const set = (v: string) => {
@@ -287,10 +286,14 @@ export function Attributes({
           if (f.label === "Yaddaş" && fields.some(x=>x.label==="Yaddaş"&&x.options.length)) delete next.RAM;
           update(brand, next);
         };
-        if(phone&&!f.options.length&&general[f.label])return <Picker key={f.label} label={f.label} items={general[f.label]} value={value} free clear={filter||!f.required} onChange={set}/>;
+
         if(!phone&&!f.options.length&&suggestions[f.label])return <Picker key={f.label} label={f.label} items={suggestions[f.label]} value={value} free clear={filter||!f.required} onChange={set}/>;
         if(!filter&&phone&&f.label==="RAM"&&!specs["Yaddaş"]&&models.some(m=>m.name===specs.Model&&m.pairs.length))return <p key={f.label} className="text-sm text-mist">RAM · Əvvəl yaddaşı seçin</p>;
-        if (f.options.length > 10 || (filter && f.options.length > 0))
+        if(handset&&f.options.length===1&&f.required)return (
+          <div key={f.label} className="variant-fixed"><span>{f.label}</span>
+          <strong>{f.label==="Rəng"&&<i style={{backgroundColor:color(f.options[0])}}/>}{f.options[0]}</strong></div>
+        );
+        if ((!handset&&f.options.length > 10) || (filter && f.options.length > 0))
           return (
             <Picker
               key={f.label}
@@ -302,7 +305,7 @@ export function Attributes({
             />
           );
         return (
-          <div key={f.label} className="space-y-2">
+          <div key={f.label} className={handset?"variant-options":"space-y-2"}>
             <div className="text-sm font-semibold">
               {f.label}
               {f.required && !filter ? " *" : ""}

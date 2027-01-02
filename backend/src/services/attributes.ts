@@ -370,15 +370,77 @@ for(const [name,ram,storage,colors] of pixelSpecs){
 phone("HONOR","Magic7 Pro",["256 GB","512 GB","1 TB"],
   ["Ay kölgəsi boz","Zərif mavi","Qrafit qara","Ağ"],"2024",["12","12/16","16"]);
 
-import {families} from "./modelNames";
-for(const [brand,prefix,suffixes] of families){
- if(!phones.brands.includes(brand))phones.brands.push(brand);
- for(const suffix of suffixes.split(" ")){
-  const name=prefix+suffix.replace(/_/g," ");
-  if(!phones.models.some(m=>m.brand===brand&&m.name.toLowerCase()===name.toLowerCase()))
-   phones.models.push({brand,name,fields:[f("Yaddaş"),f("Rəng"),f("RAM",[],false),f("Buraxılış ili",[],false)],pairs:[]});
- }
+// Catalog provenance and regional naming rules are documented in ops/phones.md.
+import variants from "./phoneVariants.json";
+const appleRam:Record<string,string>={
+  "iPhone 17e": "8",
+  "iPhone 17 Pro Max": "12",
+  "iPhone 17 Pro": "12",
+  "iPhone 17": "8",
+  "iPhone Air": "12",
+  "iPhone 16e": "8",
+  "iPhone 16 Pro Max": "8",
+  "iPhone 16 Pro": "8",
+  "iPhone 16 Plus": "8",
+  "iPhone 16": "8",
+  "iPhone 15 Pro Max": "8",
+  "iPhone 15 Pro": "8",
+  "iPhone 15 Plus": "6",
+  "iPhone 15": "6",
+  "iPhone 14 Pro Max": "6",
+  "iPhone 14 Pro": "6",
+  "iPhone 14 Plus": "6",
+  "iPhone 14": "6",
+  "iPhone SE (3rd generation)": "4",
+  "iPhone 13 Pro Max": "6",
+  "iPhone 13 Pro": "6",
+  "iPhone 13": "4",
+  "iPhone 13 mini": "4",
+  "iPhone 12 Pro Max": "6",
+  "iPhone 12 Pro": "6",
+  "iPhone 12": "4",
+  "iPhone 12 mini": "4",
+  "iPhone 11 Pro": "4",
+  "iPhone 11 Pro Max": "4",
+  "iPhone 11": "4",
+  "iPhone XS": "4",
+  "iPhone XS Max": "4",
+  "iPhone XR": "3",
+  "iPhone X": "3",
+  "iPhone 8": "2",
+  "iPhone 8 Plus": "3",
+  "iPhone 7": "2",
+  "iPhone 7 Plus": "3",
+  "iPhone SE (1st generation)": "2",
+  "iPhone 6s": "2",
+  "iPhone 6s Plus": "2",
+  "iPhone 6": "1",
+  "iPhone 6 Plus": "1"
+};
+const extraYears:Record<string,string>={
+  "Galaxy A15":"2023","Galaxy A15 5G":"2023","Redmi Note 13":"2024","Redmi Note 14":"2025",
+  "90":"2023","nova 12i":"2024","Pixel 6a":"2022","Pixel 7":"2022","Pixel 7 Pro":"2022",
+  "Pixel Fold":"2023","Pixel 7a":"2023","Pixel 8":"2023","Pixel 8 Pro":"2023","Pixel 8a":"2024",
+  "Pixel 9":"2024","Pixel 9 Pro":"2024","Pixel 9 Pro XL":"2024","Pixel 9 Pro Fold":"2024",
+  "Pixel 9a":"2025","Pixel 10":"2025","Pixel 10 Pro":"2025","Pixel 10 Pro XL":"2025","Pixel 10 Pro Fold":"2025"
+};
+for(const model of phones.models){
+  if(model.brand==="Apple"){
+    const ram=appleRam[model.name]+" GB";
+    model.fields.splice(1,0,f("RAM",[ram]));
+    model.pairs=model.fields[0].options.map(storage=>[storage,ram]);
+  }
+  if(extraYears[model.name])model.fields.push(f("Buraxılış ili",[extraYears[model.name]]));
 }
+type Variant=[string,string,string,[string,string][],string[]];
+for(const [brand,name,year,pairs,colors] of variants as Variant[]){
+  if(!phones.brands.includes(brand))phones.brands.push(brand);
+  const storage=[...new Set(pairs.map(([v])=>v))];
+  const ram=[...new Set(pairs.map(([,v])=>v))];
+  phones.models.push({brand,name,pairs,fields:[f("Yaddaş",storage),f("RAM",ram),f("Rəng",colors),f("Buraxılış ili",[year])]});
+}
+phones.models.sort((a,b)=>a.name.localeCompare(b.name,"en",{numeric:true}));
+schema.parse(phones);
 const cars={
  Mazda:["3","6","CX-3","CX-5","CX-9"],Audi:["A3","A4","A5","A6","A7","A8","Q3","Q5","Q7","Q8"],
  Renault:["Logan","Megane","Clio","Duster","Kangoo","Fluence"],Opel:["Astra","Vectra","Zafira","Insignia","Corsa"],
@@ -450,16 +512,20 @@ export async function formFor(slug: string, sub?: string) {
   if(!row)return Object.hasOwn(forms,key)?forms[key]:empty;
   const saved=schema.parse(JSON.parse(row.value));
   if(key==="telefon"){
-    // Only upgrade untouched placeholders in older saved catalogs.
+    // Preserve custom admin choices while upgrading older catalog revisions.
     const defaults=new Map(phones.models.filter(m=>m.fields.some(f=>f.label==="Yaddaş"&&f.options.length))
       .map(m=>[m.brand+" / "+m.name,m]));
     const placeholder=[f("Yaddaş"),f("Rəng"),f("RAM",[],false),f("Buraxılış ili",[],false)];
     saved.models=saved.models.map(m=>{
       const known=defaults.get(m.brand+" / "+m.name);
-      if(!known||m.pairs.length||m.fields.length!==placeholder.length||
-        m.fields.some((x,i)=>x.options.length||x.label!==placeholder[i].label||x.required!==placeholder[i].required)||
-        known.fields.some(f=>saved.fields.some(x=>x.label===f.label)))return m;
-      return known;
+      if(!known||known.fields.some(f=>saved.fields.some(x=>x.label===f.label)))return m;
+      const blank=!m.pairs.length&&m.fields.length===placeholder.length&&m.fields.every((x,i)=>
+        !x.options.length&&x.label===placeholder[i].label&&x.required===placeholder[i].required);
+      const original=m.fields.every(x=>known.fields.some(y=>x.label===y.label&&x.required===y.required&&
+        JSON.stringify(x.options)===JSON.stringify(y.options)))&&
+        (JSON.stringify(m.pairs)===JSON.stringify(known.pairs)||(m.brand==="Apple"&&!m.pairs.length));
+      if(!blank&&(!original||m.fields.length===known.fields.length))return m;
+      return structuredClone(known);
     });
   }
   return saved;
@@ -479,6 +545,8 @@ export async function validateSpecs(
   if (config.brands.length && (!brand || !values.Model)) throw new HttpError(400, "Marka və model seçin");
   const fields = [...config.fields, ...(model?.fields || [])];
   for (const field of fields) {
+    if(slug==="telefon"&&field.required&&field.options.length===1&&!values[field.label])
+      values[field.label]=field.options[0];
     const val = values[field.label];
     if ((field.required && !val) || (val && field.options.length && !field.options.includes(val)))
       throw new HttpError(400, field.label + " seçimini yoxlayın");

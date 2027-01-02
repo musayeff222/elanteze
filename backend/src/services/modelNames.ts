@@ -1,4 +1,4 @@
-// Name suggestions only. Do not infer capacities, RAM, finishes or market availability from a family.
+// Legacy phone keys for the catalog coverage test. Production choices come from the variant profiles.
 export const families:[string,string,string][]=[
  ["Samsung","Galaxy A","01 01_Core 02 02s 03 03s 03_Core 04 04s 04e 05 05s 06 06_5G 10e 10s 11 12 12_Nacho 13 13_5G 14 14_5G 15 15_5G 16 16_5G 20 20e 20s 21 21s 22 22_5G 23 23_5G 24 25_5G 26_5G 30 30s 31 32 32_5G 33_5G 34_5G 35_5G 36_5G 40 41 42_5G 50 50s 51 51_5G 52 52_5G 52s_5G 53_5G 54_5G 55_5G 56_5G 60 70 70s 71 71_5G 72 73_5G 80 90_5G"],
  ["Samsung","Galaxy S","3 4 4_mini 5 5_mini 6 6_edge 6_edge+ 7 7_edge 8 8+ 9 9+ 10 10e 10+ 10_5G 10_Lite 20 20+ 20_Ultra 20_FE 20_FE_5G 21 21+ 21_Ultra 21_FE 22 22+ 22_Ultra 23 23+ 23_Ultra 23_FE 24_FE 25_Edge 25_FE"],

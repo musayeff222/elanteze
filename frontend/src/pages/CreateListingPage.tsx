@@ -16,7 +16,7 @@ import { conditionLabel } from "../labels";
 import { Category, City, Condition, Listing, ListingImage } from "../types";
 
 function suggested(b: string, s: Spec) {
-  const parts=s.Model?[b,s.Model,s["Yaddaş"]||s["Prosessor"]||s["Buraxılış ili"],s["Rəng"]||s.RAM]:
+  const parts=s.Model?[s.Model.toLowerCase().startsWith(b.toLowerCase()+" ")?"":b,s.Model,s["Yaddaş"]||s["Prosessor"]||s["Buraxılış ili"],s["Rəng"]||s.RAM]:
     s["Əmlak növü"]?[s["Otaq sayı"]&&s["Otaq sayı"]+" otaqlı",s["Əmlak növü"],s["Sahə (m²)"]&&s["Sahə (m²)"]+" m²",s["Əməliyyat"]]:[];
   return parts.filter(Boolean).join(" ").slice(0,120);
 }
@@ -241,6 +241,21 @@ function ListingEditor({ initialId }: { initialId: string }) {
   const config = useConfig(keyFor(category?.slug || "", child?.slug));
   const city = cities.data?.items.find((item) => item.id === cityId);
 
+  useEffect(()=>{
+    if(!phoneMode||!config.data||!specs.Model)return;
+    const next={...specs};
+    let edited=false;
+    for(const f of fieldsFor(config.data,brand,specs)){
+      if(f.options.length&&next[f.label]&&!f.options.includes(next[f.label])){
+        delete next[f.label];edited=true;
+      }
+      if(f.required&&f.options.length===1&&next[f.label]!==f.options[0]){
+        next[f.label]=f.options[0];edited=true;
+      }
+    }
+    if(edited)setSpecs(next);
+  },[phoneMode,config.data,brand,specs]);
+
   async function addFiles(files: FileList | File[]) {
     const list = Array.from(files).slice(0, 10 - images.length);
     for (const file of list) {
@@ -374,6 +389,25 @@ function ListingEditor({ initialId }: { initialId: string }) {
       );
     if (!manual) setTitle(suggested(b, s));
   }
+  const details=(
+          <section className="sheet-details">
+                    {config.data ? (
+                      <Attributes
+                        config={config.data}
+                        brand={brand}
+                        specs={specs}
+                        phone={phoneMode}
+                        change={change}
+                      />
+                    ) : config.isError ? (
+                      <button type="button" onClick={() => config.refetch()}>
+                        Yenidən cəhd et
+                      </button>
+                    ) : (
+                      <p>Yüklənir…</p>
+                    )}
+          </section>
+  );
   function publish(e:FormEvent) {
     e.preventDefault();
     if(screen!=="form") return;
@@ -464,6 +498,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
               {category && thumb(category)}<span><small>Kateqoriya *</small>{child?.name||category?.name||"Seçin"}</span><ChevronRight size={20}/>
             </button>
           </section>
+          {phoneMode&&details}
           <section>
             <button className="cat-line" type="button" role="switch" aria-checked={condition==="NEW"} onClick={()=>setCondition(condition==="NEW"?"GOOD":"NEW")}><span>Yeni?</span><b/></button>
             {condition!=="NEW" && <>
@@ -489,23 +524,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
               setSpecs(next)
             }}><span>Çatdırılma?</span><b/></button>
           </section>
-          <section className="sheet-details">
-                    {config.data ? (
-                      <Attributes
-                        config={config.data}
-                        brand={brand}
-                        specs={specs}
-                        phone={phoneMode}
-                        change={change}
-                      />
-                    ) : config.isError ? (
-                      <button type="button" onClick={() => config.refetch()}>
-                        Yenidən cəhd et
-                      </button>
-                    ) : (
-                      <p>Yüklənir…</p>
-                    )}
-          </section>
+          {!phoneMode&&details}
           <section className="sheet-media">
                 <div
                   className="photo-box"

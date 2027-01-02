@@ -176,3 +176,17 @@ body:has(.ad-editor) .fixed.bottom-20{bottom:calc(82px + env(safe-area-inset-bot
 :root[data-palette="plum"]{--brand-50: 245 243 255;--brand-100: 237 233 254;--brand-600: 124 58 237;--brand-700: 109 40 217;--brand-800: 91 33 182;}
 
 :root[data-palette="rust"]{--brand-50: 255 247 237;--brand-100: 255 237 213;--brand-600: 194 65 12;--brand-700: 154 52 18;--brand-800: 124 45 18;}
+
+/* Phone choices in the listing sheet */
+.sheet-main .sheet-details:has(.phone-variants){padding-block:0}
+.phone-variants>.variant-selectors .variant-row{margin:0;display:flex;justify-content:space-between;text-align:left}
+.variant-row strong{font-size:16px;font-weight:550}
+.variant-row svg{transform:rotate(-90deg)}
+.phone-variants>.variant-options,.phone-variants>p{padding:13px 0;border-bottom:1px solid var(--line)}
+.variant-options>div:first-child{margin-bottom:9px;font-size:15px;font-weight:550}
+.variant-options .spec-choice{min-height:42px;border-radius:11px;padding:8px 12px;font-weight:500;max-width:100%;overflow-wrap:anywhere}
+.variant-options .spec-choice>span{flex-shrink:0}
+.variant-fixed{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.variant-fixed strong{display:flex;align-items:center;gap:8px;font-weight:600}
+.variant-fixed i{display:block;width:18px;height:18px;border-radius:50%;border:1px solid #8885}
+.phone-variants>:last-child{border-bottom:none}
