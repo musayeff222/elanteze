@@ -211,7 +211,7 @@ export function AdminListingsPage() {
           ))}
         </select>
         <select className="rounded-2xl border border-black/10 bg-white px-3 py-2 text-sm" value={city} onChange={(event) => apply({ city: event.target.value, page: "1" })}>
-          <option value="">Bütün şəhərlər</option>
+          <option value="">Bütün Bərdə</option>
           {cities.data?.items.map((item) => (
             <option key={item.id} value={item.slug}>{item.name}</option>
           ))}

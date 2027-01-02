@@ -12,7 +12,7 @@ const fallback: Settings = {
   instagram: "",
   facebook: "",
   tiktok: "",
-  seoTitle: "Bərdədə.az — Bərdə və ətraf rayonlarda elanlar",
+  seoTitle: "Bərdədə.az — Bərdə şəhəri və kəndlərində elanlar",
   seoDescription: "Bərdədə.az saytında elan yerləşdirin, axtarın və satıcı ilə birbaşa yazışın.",
 };
 

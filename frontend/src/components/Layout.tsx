@@ -262,7 +262,7 @@ export function Layout() {
           <div>
             <Logo />
             <InstallButton/>
-            <p className="mt-3 text-sm text-mist">{t("Bərdə və ətraf rayonlar")} · berdede.az</p>
+            <p className="mt-3 text-sm text-mist">{t("Bərdə şəhəri və kəndləri")} · berdede.az</p>
           </div>
           <div className="space-y-2 text-sm">
             <Link className="block" to="/haqqimizda">{t("Haqqımızda")}</Link>

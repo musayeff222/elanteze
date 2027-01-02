@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   instagram: "https://instagram.com/",
   facebook: "https://facebook.com/",
   tiktok: "https://www.tiktok.com/",
-  seoTitle: "Bərdədə.az — Bərdə və ətraf rayonlarda elanlar",
+  seoTitle: "Bərdədə.az — Bərdə şəhəri və kəndlərində elanlar",
   seoDescription: "Bərdədə.az saytında telefon, elektronika, avtomobil, ev və digər elanları al və sat.",
   autoApproveListings: "false",
 };
@@ -29,6 +29,7 @@ export async function getSettings(): Promise<Record<string, string>> {
   for (const [key,value] of Object.entries(legacy)) {
     if (settings[key] === value) settings[key] = DEFAULT_SETTINGS[key];
   }
+  if (settings.seoTitle === "Bərdədə.az — Bərdə və ətraf rayonlarda elanlar") settings.seoTitle = DEFAULT_SETTINGS.seoTitle;
   return settings;
 }
 

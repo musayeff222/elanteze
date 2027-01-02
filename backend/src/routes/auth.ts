@@ -326,7 +326,7 @@ authRouter.patch(
     };
     if (body.cityId) {
       const city = await prisma.city.findUnique({ where: { id: body.cityId } });
-      if (!city) throw new HttpError(400, "Şəhər tapılmadı");
+      if (city?.slug !== "berde") throw new HttpError(400, "Yalnız Bərdə seçilə bilər");
     }
     if (body.avatarUrl && !body.avatarUrl.startsWith("/uploads/")) {
       throw new HttpError(400, "Profil şəkli etibarsızdır");

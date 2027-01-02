@@ -2,7 +2,9 @@ const dictionary:Record<string,string[]> = {
  "Axtardığın hər şey": ["Aradığın her şey","Всё, что вы ищете,","Everything you need"],
  "Bərdədə!": ["Berde’de!","в Барде!","in Barda!"],
  "Bərdə elanları": ["Berde ilanları","Объявления Барды","Barda listings"],
- "Bərdə və ətraf rayonlar": ["Berde ve çevresi","Барда и окрестности","Barda and nearby districts"],
+ "Bərdə şəhəri və kəndləri": ["Berde ve köyleri","Барда и сёла района","Barda city and villages"],
+ "Bütün Bərdə": ["Tüm Berde","Вся Барда","All of Barda"],
+ "Şəhər və ya kənd": ["Şehir veya köy","Город или село","City or village"],
 
  "Cihazlar və bildirişlər": [
   "Cihazlar ve bildirimler",

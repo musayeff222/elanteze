@@ -79,7 +79,7 @@ export function serializeListing(
           avatarUrl: listing.user.avatarUrl,
           createdAt: listing.user.createdAt,
           bio: listing.user.bio,
-          city: listing.user.city,
+          city: listing.user.city?.slug === "berde" ? listing.user.city : null,
           isOnline: isOnline(listing.user.id),
         }
       : undefined,
@@ -104,7 +104,7 @@ export function publicUser(user: {
     avatarUrl: user.avatarUrl,
     bio: user.bio ?? null,
     createdAt: user.createdAt,
-    city: user.city ?? null,
+    city: user.city?.slug === "berde" ? user.city : null,
     isOnline: isOnline(user.id),
   };
 }

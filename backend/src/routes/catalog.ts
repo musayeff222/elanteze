@@ -36,9 +36,14 @@ catalogRouter.get(
   "/cities",
   asyncHandler(async (_req, res) => {
     const items = await prisma.city.findMany({
+        where: { slug: "berde" },
       orderBy: { sortOrder: "asc" },
       include: { districts: { orderBy: { name: "asc" } } },
     });
+    for (const city of items) {
+      city.districts.sort((a,b)=>Number(b.slug==="merkez")-Number(a.slug==="merkez") || a.name.localeCompare(b.name,"az"));
+      for (const d of city.districts) if (d.slug==="merkez") d.name="Bərdə şəhəri";
+    }
     res.json({ items });
   }),
 );
@@ -47,7 +52,7 @@ catalogRouter.get(
   "/banners",
   asyncHandler(async (req, res) => {
     const items = await prisma.banner.findMany({ where: { isActive:true,AND:[
-      {OR:[{citySlug:null},{citySlug:String(req.query.city||"")}]},
+      {OR:[{citySlug:null},{citySlug:"berde"}]},
       {OR:[{categorySlug:null},{categorySlug:String(req.query.category||"")}]}
     ] },orderBy:{sortOrder:"asc"} });
     res.json({ items });
@@ -128,6 +133,7 @@ catalogRouter.get(
       queryListings({limit:8,featured:true,tier:"premium",userId:viewer}),
       city ? queryListings({ limit: 8, city, userId: viewer, sort: "newest" }) : Promise.resolve(null),
       prisma.city.findMany({
+        where: { slug: "berde" },
         orderBy: { sortOrder: "asc" },
         include: { _count: { select: { listings: { where: publicListing() } } } },
       }),
@@ -164,7 +170,7 @@ catalogRouter.get(
     const [agg, activeCount, soldCount] = await Promise.all([
       prisma.review.aggregate({ where: { revieweeId: user.id }, _avg: { rating: true }, _count: true }),
       prisma.listing.count({ where: { userId: user.id, ...publicListing() } }),
-      prisma.listing.count({ where: { userId: user.id, status: "SOLD" } }),
+      prisma.listing.count({ where: { userId: user.id, ...publicListing("SOLD") } }),
     ]);
     res.json({
       user: {

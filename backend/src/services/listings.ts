@@ -86,14 +86,14 @@ async function resolveTaxonomy(input: {
   }
 
   const city = await prisma.city.findUnique({ where: { id: input.cityId }, include: { districts: true } });
-  if (!city) throw new HttpError(400, "Şəhər tapılmadı");
+  if (city?.slug !== "berde") throw new HttpError(400, "Yalnız Bərdə şəhəri və kəndləri üçün elan yerləşdirmək olar");
   let district = null;
   if (city.districts.length > 0 && !input.districtId) {
-    throw new HttpError(400, "Rayon seçin");
+    throw new HttpError(400, "Bərdə şəhərini və ya kəndi seçin");
   }
   if (input.districtId) {
     district = city.districts.find((item) => item.id === input.districtId) || null;
-    if (!district) throw new HttpError(400, "Rayon bu şəhərə aid deyil");
+    if (!district) throw new HttpError(400, "Seçilmiş ərazi Bərdəyə aid deyil");
   }
   return { category, subcategory, city, district };
 }
@@ -264,7 +264,7 @@ export async function queryListings(params: {
   if (params.subcategory) {
     where.subcategory = { OR: [{ id: params.subcategory }, { slug: params.subcategory }] };
   }
-  if (params.city) where.city = { OR: [{ id: params.city }, { slug: params.city }] };
+  if (params.city) where.city = { slug: "berde", OR: [{ id: params.city }, { slug: params.city }] };
   if (params.district) where.district = { OR: [{ id: params.district }, { slug: params.district }] };
   if (params.q) {
     where.OR = [
@@ -314,7 +314,7 @@ export async function getListingBySlugOrId(idOrSlug: string, viewerId?: string, 
     ? await prisma.user.findUnique({ where: { id: viewerId }, select: { role: true } })
     : null;
   const isStaff = viewer && ["MODERATOR", "ADMIN", "SUPER_ADMIN"].includes(viewer.role);
-  if (!isOwner && !isStaff && (listing.status !== "ACTIVE" || listing.expiresAt <= new Date() || listing.user.isBlocked || listing.user.deletedAt)) {
+  if (!isOwner && !isStaff && (listing.city.slug !== "berde" || listing.status !== "ACTIVE" || listing.expiresAt <= new Date() || listing.user.isBlocked || listing.user.deletedAt)) {
     throw new HttpError(404, "Elan tapılmadı");
   }
   if (countView && listing.status === "ACTIVE" && !isOwner) {

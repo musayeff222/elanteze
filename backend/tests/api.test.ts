@@ -22,9 +22,17 @@ const png = Buffer.from(
   "base64",
 );
 
+it("restricts the public catalogue to Bərdə city and its 110 villages", async () => {
+  const {body} = await request(app).get("/api/cities").expect(200);
+  expect(body.items.map((c:any)=>c.slug)).toEqual(["berde"]);
+  expect(body.items[0].districts).toHaveLength(111);
+  expect(body.items[0].districts[0].name).toBe("Bərdə şəhəri");
+  expect((await request(app).get("/api/listings?city=baki")).body.total).toBe(0);
+});
+
 beforeAll(async () => {
-  const city = await prisma.city.create({
-    data: { name: `Test şəhər ${stamp}`, slug: `test-seher-${stamp}`, districts: { create: { name: "Mərkəz", slug: "merkez" } } },
+  const city = await prisma.city.findUniqueOrThrow({
+    where: { slug: "berde" },
     include: { districts: true },
   });
   cityId = city.id;
@@ -81,7 +89,7 @@ afterAll(async () => {
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
   await prisma.category.deleteMany({ where: { parentId: categoryId } });
   await prisma.category.deleteMany({ where: { id: categoryId } });
-  await prisma.city.deleteMany({ where: { id: cityId } });
+
   await prisma.$disconnect();
 });
 
@@ -121,6 +129,19 @@ describe("ALVER API", () => {
     expect(created.body.listing.slug).toContain("test-telefon");
 
     await prisma.listing.update({ where: { id: listingId }, data: { status: "ACTIVE" } });
+    const outside = await prisma.city.create({data:{name:"Digər "+stamp,slug:"outside-"+stamp}});
+    try {
+      await buyerAgent.patch("/api/listings/"+listingId).send({cityId:outside.id,districtId:null}).expect(400);
+      await prisma.listing.update({where:{id:listingId},data:{cityId:outside.id,districtId:null}});
+      await request(app).get("/api/listings/"+listingId).expect(404);
+      for (const city of ["",outside.slug,outside.id]) {
+        const result=await request(app).get("/api/listings").query(city?{city}:{}).expect(200);
+        expect(result.body.items.some((item:any)=>item.id===listingId)).toBe(false);
+      }
+    } finally {
+      await prisma.listing.update({where:{id:listingId},data:{cityId,districtId}});
+      await prisma.city.delete({where:{id:outside.id}});
+    }
     const second = request.agent(app);
     const otherEmail = `other${stamp}@alver.test`;
     await second.post("/api/auth/register").send({
@@ -337,12 +358,12 @@ it("banner, jurnal və dövr statistikası",async()=>{
   const path="/api/admin/banners";
   const imageUrl=(await prisma.listingImage.findFirstOrThrow({where:{listingId}})).url;
   expect((await buyerAgent.get(path)).status).toBe(403);
-  const banner=await adminAgent.post(path).send({title:"Sınaq",imageUrl,link:"/axtaris",categorySlug:"telefon",citySlug:"baki"});
+  const banner=await adminAgent.post(path).send({title:"Sınaq",imageUrl,link:"/axtaris",categorySlug:"telefon",citySlug:"berde"});
   expect(banner.status).toBe(201);
   const id=banner.body.banner.id;
   const shown=async(city:string,category:string)=>(await request(app).get("/api/banners").query({city,category}).expect(200)).body.items.some((b:any)=>b.id===id);
-  expect(await shown("baki","telefon")).toBe(true);
-  expect(await shown("berde","telefon")).toBe(false);
+  expect(await shown("","telefon")).toBe(true);
+  expect(await shown("berde","telefon")).toBe(true);
   expect(await shown("baki","")).toBe(false);
   expect((await adminAgent.patch(path+"/"+id).send({link:"http://example.org"})).status).toBeGreaterThanOrEqual(400);
   expect((await adminAgent.patch(path+"/"+id).send({isActive:false,sortOrder:7})).status).toBe(200);

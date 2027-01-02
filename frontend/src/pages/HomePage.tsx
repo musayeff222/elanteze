@@ -28,7 +28,8 @@ export function HomePage() {
     try {const v=JSON.parse(localStorage.getItem("alver_seen")||"[]");return Array.isArray(v)?v.slice(0,8):[]} catch{return []}
   });
   const recent=useQuery({queryKey:["recent",seen],enabled:seen.length>0,queryFn:()=>api<{items:Listing[]}>("/api/listings/recent?ids="+encodeURIComponent(seen.join(",")))});
-  const [city, setCity] = useState(localStorage.getItem("alver_city") || "");
+  const city = "berde";
+  const locations = useQuery({queryKey:["cities"],queryFn:()=>api<{items:City[]}>("/api/cities")});
   const query = useQuery({
     queryKey: ["home", city],
     queryFn: () => api<HomeData>(`/api/home${city ? `?city=${city}` : ""}`),
@@ -37,11 +38,6 @@ export function HomePage() {
     queryKey: ["banners",city],
     queryFn: () => api<{ items: Banner[] }>("/api/banners?city="+encodeURIComponent(city)),
   });
-
-  function chooseCity(slug: string) {
-    setCity(slug);
-    localStorage.setItem("alver_city", slug);
-  }
 
   if (query.isLoading) return <FullSpinner />;
   if (query.isError || !query.data) return <p>Ana səhifə yüklənmədi. Serverin işlədiyini yoxlayın.</p>;
@@ -58,7 +54,7 @@ export function HomePage() {
         <h1>{t("Axtardığın hər şey")} <strong>{t("Bərdədə!")}</strong></h1>
         <form action="/axtaris" role="search">
           <Search size={20} aria-hidden="true"/>
-          <input name="q" aria-label={t("Axtar")} placeholder={t("Məhsul, marka və ya xidmət axtar...")}/>
+          <input name="q" aria-label={t("Axtar")} placeholder={t("Axtar")+"…"}/>
           {city && <input name="seher" value={city} type="hidden"/>}
           <button>{t("Axtar")}</button>
         </form>
@@ -86,6 +82,14 @@ export function HomePage() {
         </section>
       ) : null}
 
+      {!data.hidden?.includes("cities") && <section className="card flex items-center justify-between gap-3 p-3">
+        <label htmlFor="area" className="flex items-center gap-2 text-sm font-bold"><MapPin size={18}/>{t("Şəhər və ya kənd")}</label>
+        <select id="area" className="max-w-[55%] rounded-xl border bg-white p-3 text-sm"
+          value="" onChange={e=>{if(e.target.value) window.location.assign("/axtaris?seher=berde&rayon="+encodeURIComponent(e.target.value));}}>
+          <option value="">{t("Bütün Bərdə")}</option>
+          {locations.data?.items[0]?.districts?.map(d=><option key={d.id} value={d.slug}>{d.name}</option>)}
+        </select>
+      </section>}
       <section hidden={data.hidden?.includes("categories")}>
         <h2 className="mb-4 text-xl font-bold">{t("Kateqoriyalar")}</h2>
         <div className="grid grid-cols-2 gap-3 min-[375px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-6">
@@ -113,26 +117,6 @@ export function HomePage() {
         <Section title={t("Son baxdıqların")} items={recent.data.items}/>
       </div>:null}
 
-      <section hidden={data.hidden?.includes("cities")}>
-        <h2 className="mb-4 text-xl font-bold">{t("Şəhərlərə görə elanlar")}</h2>
-        <div className="mb-4 flex gap-2 overflow-x-auto">
-          <button type="button" onClick={() => chooseCity("")} className={`rounded-full px-3 py-1.5 text-sm ${city === "" ? "bg-brand-700 text-white" : "bg-white"}`}>
-            {t("Hamısı")}
-          </button>
-          {[...data.cities].sort((a,b)=>Number(b.slug==="berde")-Number(a.slug==="berde")).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => chooseCity(item.slug)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${city === item.slug ? "bg-brand-700 text-white" : "bg-white"}`}
-            >
-              {item.name} · {item.count || 0}
-            </button>
-          ))}
-        </div>
-        {city && data.cityListings.length === 0 ? <p className="text-sm text-mist">Bu şəhərdə hələ elan yoxdur.</p> : null}
-        {city ? <ListingGrid items={data.cityListings} /> : <ListingGrid items={data.latest} />}
-      </section>
     </div>
   );
 }

@@ -140,7 +140,6 @@ export function AccountPage() {
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
   const [bio, setBio] = useState(user?.bio || "");
-  const [cityId, setCityId] = useState(user?.cityId || "");
   const [code, setCode] = useState("");
   const [devCode, setDevCode] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -150,7 +149,6 @@ export function AccountPage() {
     setFirstName(user?.firstName || "");
     setLastName(user?.lastName || "");
     setBio(user?.bio || "");
-    setCityId(user?.cityId || "");
   }, [user?.id, user?.firstName, user?.lastName, user?.cityId, user?.bio]);
 
   async function saveProfile(event: FormEvent) {
@@ -159,7 +157,7 @@ export function AccountPage() {
     try {
       await api("/api/auth/me", {
         method: "PATCH",
-        body: JSON.stringify({ firstName, lastName, bio, cityId: cityId || null }),
+        body: JSON.stringify({ firstName, lastName, bio, cityId: cities.data?.items[0]?.id || undefined }),
       });
       await refreshUser();
       push("Profil yeniləndi");
@@ -272,7 +270,7 @@ export function AccountPage() {
               {user?.city?.name && (
                 <>
                   <MapPin size={13} />
-                  {user.city.name} ·{" "}
+                  {user.city.slug==="berde" ? "Bərdə · " : ""}{" "}
                 </>
               )}
               {t("Üzv")} · {formatDate(user?.createdAt)}
@@ -482,20 +480,6 @@ export function AccountPage() {
                     value={bio || ""}
                     onChange={(event) => setBio(event.target.value)}
                   />
-                </Field>
-                <Field label={t("Şəhər")}>
-                  <select
-                    className={inputClass}
-                    value={cityId || ""}
-                    onChange={(event) => setCityId(event.target.value)}
-                  >
-                    <option value="">{t("Seçin")}</option>
-                    {cities.data?.items.map((city) => (
-                      <option key={city.id} value={city.id}>
-                        {city.name}
-                      </option>
-                    ))}
-                  </select>
                 </Field>
                 <Button disabled={saving || uploading} type="submit">
                   {saving ? "…" : t("Yadda saxla")}

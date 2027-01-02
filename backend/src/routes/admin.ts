@@ -856,6 +856,7 @@ adminRouter.get(
   requireRole("ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (_req, res) => {
     const items = await prisma.city.findMany({
+      where: { slug: "berde" },
       orderBy: { sortOrder: "asc" },
       include: {
         districts: { orderBy: { name: "asc" } },
@@ -866,90 +867,11 @@ adminRouter.get(
   }),
 );
 
-adminRouter.post(
-  "/cities",
-  requireRole("ADMIN", "SUPER_ADMIN"),
-  asyncHandler(async (req, res) => {
-    const name = sanitizeText(String(req.body.name || ""));
-    if (name.length < 2) throw new HttpError(400, "Şəhər adını yazın");
-    let slug = slugify(name);
-    let index = 2;
-    while (await prisma.city.findUnique({ where: { slug } })) {
-      slug = `${slugify(name)}-${index}`;
-      index += 1;
-    }
-    const city = await prisma.city.create({
-      data: { name, slug, sortOrder: Number(req.body.sortOrder || 0) },
-    });
-    await audit({ actorId: req.user!.id, action: "CITY_CREATE", entity: "City", entityId: city.id });
-    res.status(201).json({ message: "Şəhər əlavə edildi", city });
-  }),
-);
-
-adminRouter.patch(
-  "/cities/:id",
-  requireRole("ADMIN", "SUPER_ADMIN"),
-  asyncHandler(async (req, res) => {
-    const name = req.body.name ? sanitizeText(String(req.body.name)) : undefined;
-    const city = await prisma.city.update({
-      where: { id: req.params.id },
-      data: {
-        name,
-        sortOrder: req.body.sortOrder === undefined ? undefined : Number(req.body.sortOrder),
-      },
-    });
-    await audit({ actorId: req.user!.id, action: "CITY_UPDATE", entity: "City", entityId: city.id });
-    res.json({ message: "Şəhər yeniləndi", city });
-  }),
-);
-
-adminRouter.delete(
-  "/cities/:id",
-  requireRole("ADMIN", "SUPER_ADMIN"),
-  asyncHandler(async (req, res) => {
-    const [listings, users, districts] = await Promise.all([
-      prisma.listing.count({ where: { cityId: req.params.id } }),
-      prisma.user.count({ where: { cityId: req.params.id } }),
-      prisma.district.count({ where: { cityId: req.params.id } }),
-    ]);
-    if (listings || users || districts) throw new HttpError(400, "Bu şəhərdə elan, istifadəçi və ya rayon var");
-    await prisma.city.delete({ where: { id: req.params.id } });
-    await audit({ actorId: req.user!.id, action: "CITY_DELETE", entity: "City", entityId: req.params.id });
-    res.json({ message: "Şəhər silindi" });
-  }),
-);
-
-adminRouter.post(
-  "/cities/:id/districts",
-  requireRole("ADMIN", "SUPER_ADMIN"),
-  asyncHandler(async (req, res) => {
-    const name = sanitizeText(String(req.body.name || ""));
-    if (name.length < 2) throw new HttpError(400, "Rayon adını yazın");
-    const city = await prisma.city.findUnique({ where: { id: req.params.id } });
-    if (!city) throw new HttpError(404, "Şəhər tapılmadı");
-    let slug = slugify(name);
-    let index = 2;
-    while (await prisma.district.findUnique({ where: { cityId_slug: { cityId: city.id, slug } } })) {
-      slug = `${slugify(name)}-${index}`;
-      index += 1;
-    }
-    const district = await prisma.district.create({ data: { name, slug, cityId: city.id } });
-    await audit({ actorId: req.user!.id, action: "DISTRICT_CREATE", entity: "District", entityId: district.id });
-    res.status(201).json({ message: "Rayon əlavə edildi", district });
-  }),
-);
-
-adminRouter.delete(
-  "/districts/:id",
-  requireRole("ADMIN", "SUPER_ADMIN"),
-  asyncHandler(async (req, res) => {
-    const listings = await prisma.listing.count({ where: { districtId: req.params.id } });
-    if (listings) throw new HttpError(400, "Bu rayonda elan var");
-    await prisma.district.delete({ where: { id: req.params.id } });
-    await audit({ actorId: req.user!.id, action: "DISTRICT_DELETE", entity: "District", entityId: req.params.id });
-    res.json({ message: "Rayon silindi" });
-  }),
-);
+// The supported area is a fixed catalogue maintained by migrations.
+adminRouter.all(["/cities", "/cities/:id", "/cities/:id/districts", "/districts/:id"],
+  requireRole("ADMIN","SUPER_ADMIN"), (_req,res) => {
+    res.status(405).json({message:"Bərdə üzrə ərazi siyahısı sabitdir"});
+  });
 
 adminRouter.get(
   "/conversations",

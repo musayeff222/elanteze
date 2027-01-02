@@ -81,7 +81,7 @@ export function AdminLayout() {
     ...(settings.staging&&user?.role==="SUPER_ADMIN"?[{to:"/admin/maliyye",label:"Maliyyə · sınaq",icon:ClipboardList,end:false}]:[]),
     { to: "/admin/elanlar", label: "Elanlar", icon: Tags, end: false, badge: badges.data?.pending },
     ...(admin ? [{ to: "/admin/kateqoriyalar", label: "Kateqoriyalar", icon: FolderTree, end: false }] : []),
-    ...(admin ? [{ to: "/admin/seherler", label: "Şəhərlər", icon: MapPinned, end: false }] : []),
+    ...(admin ? [{ to: "/admin/seherler", label: "Bərdə və kəndləri", icon: MapPinned, end: false }] : []),
     ...(admin ? [{ to: "/admin/bannerler", label: "Bannerlər", icon: ImageIcon, end: false }] : []),
     { to: "/admin/sikayetler", label: "Şikayətlər", icon: Flag, end: false, badge: badges.data?.reports },
     ...(admin ? [{ to: "/admin/reyler", label: "Qiymətləndirmələr", icon: Star, end: false }] : []),
@@ -460,62 +460,17 @@ export function AdminCategoriesPage() {
 type CityRow = { id: string; name: string; slug: string; districts: { id: string; name: string }[]; _count: { listings: number } };
 
 export function AdminCitiesPage() {
-  const { push } = useToast();
   const query = useQuery({ queryKey: ["admin-cities"], queryFn: () => api<{ items: CityRow[] }>("/api/admin/cities") });
-  const [name, setName] = useState("");
-  const [districtName, setDistrictName] = useState<Record<string, string>>({});
-  return (
-    <AdminOnly>
-      <PageTitle title="Şəhərlər və rayonlar" />
-      <form className="mb-4 flex gap-2" onSubmit={async (event) => {
-        event.preventDefault();
-        try {
-          await api("/api/admin/cities", { method: "POST", body: JSON.stringify({ name }) });
-          setName("");
-          query.refetch();
-        } catch (error) {
-          push(error instanceof Error ? error.message : "Əlavə olunmadı");
-        }
-      }}>
-        <input className="rounded-2xl border px-3 py-2 text-sm" value={name} onChange={(event) => setName(event.target.value)} placeholder="Yeni şəhər" required />
-        <button className="rounded-full bg-[#0c1412] px-4 text-sm font-bold text-white" type="submit">Əlavə et</button>
-      </form>
-      <div className="space-y-3">
-        {query.data?.items.map((city) => (
-          <article key={city.id} className="rounded-2xl border border-black/5 bg-white p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-bold">{city.name} <span className="text-sm font-normal text-mist">{city._count.listings} elan</span></h2>
-              <button className="text-sm text-red-600" type="button" onClick={async () => {
-                try { await api(`/api/admin/cities/${city.id}`, { method: "DELETE" }); query.refetch(); } catch (error) { push(error instanceof Error ? error.message : "Silinmədi"); }
-              }}>Şəhəri sil</button>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {city.districts.map((district) => (
-                <span key={district.id} className="rounded-full bg-[#f4f6f8] px-3 py-1 text-sm">{district.name}
-                  <button className="ml-2" type="button" onClick={async () => {
-                    try { await api(`/api/admin/districts/${district.id}`, { method: "DELETE" }); query.refetch(); } catch (error) { push(error instanceof Error ? error.message : "Silinmədi"); }
-                  }}>×</button>
-                </span>
-              ))}
-            </div>
-            <form className="mt-3 flex gap-2" onSubmit={async (event) => {
-              event.preventDefault();
-              try {
-                await api(`/api/admin/cities/${city.id}/districts`, { method: "POST", body: JSON.stringify({ name: districtName[city.id] || "" }) });
-                setDistrictName((prev) => ({ ...prev, [city.id]: "" }));
-                query.refetch();
-              } catch (error) {
-                push(error instanceof Error ? error.message : "Rayon əlavə olunmadı");
-              }
-            }}>
-              <input className="rounded-full border px-3 py-1.5 text-sm" value={districtName[city.id] || ""} onChange={(event) => setDistrictName((prev) => ({ ...prev, [city.id]: event.target.value }))} placeholder="Rayon" />
-              <button className="text-sm font-semibold" type="submit">Əlavə et</button>
-            </form>
-          </article>
-        ))}
-      </div>
-    </AdminOnly>
-  );
+  return <AdminOnly>
+    <PageTitle title="Bərdə şəhəri və kəndləri" />
+    {query.isError && <p>Ərazilər yüklənmədi.</p>}
+    {query.data?.items.map(city=><section key={city.id} className="card p-5">
+      <h2 className="mb-4 font-bold">Bərdə şəhəri · {city.districts.length-1} kənd</h2>
+      <ul className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        {city.districts.map(d=><li key={d.id}>{d.name==="Mərkəz"?"Bərdə şəhəri":d.name}</li>)}
+      </ul>
+    </section>)}
+  </AdminOnly>;
 }
 
 type BannerRow={categorySlug?:string|null;citySlug?:string|null;id:string;title:string;imageUrl:string;link?:string|null;isActive:boolean;sortOrder:number};
@@ -548,7 +503,7 @@ export function AdminBannersPage(){
       <input className="rounded-xl border p-3" value={form.title} placeholder="Başlıq" minLength={2} maxLength={80} required onChange={e=>setForm({...form,title:e.target.value})}/>
       <input className="rounded-xl border p-3" placeholder="Keçid · /axtaris və ya https://" value={form.link||""} onChange={e=>setForm({...form,link:e.target.value})}/>
       <div className="flex flex-wrap items-center gap-4">
-        <select aria-label="Şəhər" className="rounded-lg border p-2" value={form.citySlug||""} onChange={e=>setForm({...form,citySlug:e.target.value})}><option value="">Bütün şəhərlər</option>{cities.data?.items.map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
+        <select aria-label="Şəhər" className="rounded-lg border p-2" value={form.citySlug||""} onChange={e=>setForm({...form,citySlug:e.target.value})}><option value="">Bütün Bərdə</option>{cities.data?.items.map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
         <select aria-label="Kateqoriya" className="rounded-lg border p-2" value={form.categorySlug||""} onChange={e=>setForm({...form,categorySlug:e.target.value})}><option value="">Bütün kateqoriyalar</option>{categories.data?.items.map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</select>
         <label>Sıra <input className="w-20 rounded-lg border p-2" type="number" min={0} max={9999} required value={form.sortOrder} onChange={e=>setForm({...form,sortOrder:Number(e.target.value)})}/></label>
         <label><input type="checkbox" checked={form.isActive} onChange={e=>setForm({...form,isActive:e.target.checked})}/> Aktiv</label>

@@ -26,7 +26,7 @@ const showcase = {
   storeFeatured: true,
   trustedSeller: true,
   avatarUrl: true,
-  city: { select: { name: true } },
+  city: { select: { name: true, slug:true } },
 };
 const plan = { storeName: true, storePlan: true, storeLimit: true, storeFeatured: true };
 market.get(
@@ -36,13 +36,13 @@ market.get(
       .trim()
       .slice(0, 80);
     const page = Math.max(1, Math.min(100000, Number.parseInt(String(req.query.page)) || 1));
-    const where = { ...visible, storeName: { not: null, contains: q, mode: "insensitive" as const } };
+    const where = { ...visible, OR: [{city:{slug:"berde"}},{listings:{some:{city:{slug:"berde"},status:"ACTIVE" as const,expiresAt:{gt:new Date()}}}}], storeName: { not: null, contains: q, mode: "insensitive" as const } };
     const [items, total] = await Promise.all([
       prisma.user.findMany({
         where,
         select: {
           ...showcase,
-          _count: { select: { listings: { where: { status: "ACTIVE", expiresAt: { gt: new Date() } } } } },
+          _count: { select: { listings: { where: { city:{slug:"berde"}, status: "ACTIVE", expiresAt: { gt: new Date() } } } } },
         },
         take: 24,
         skip: (page - 1) * 24,
@@ -50,7 +50,7 @@ market.get(
       }),
       prisma.user.count({ where }),
     ]);
-    res.json({ items, pages: Math.ceil(total / 24) });
+    res.json({ items: items.map(x=>({...x,city:x.city?.slug==="berde"?x.city:null})), pages: Math.ceil(total / 24) });
   }),
 );
 market.get("/slug/:slug",run(async(req,res)=>{

@@ -358,16 +358,8 @@ export function Details({ listing }: { listing: Listing }) {
     listing.status === "ACTIVE",
   );
   const cities: Record<string, [number, number]> = {
-    baki: [49.87, 40.4],
-    gence: [46.36, 40.68],
-    sumqayit: [49.67, 40.59],
-    mingecevir: [47.05, 40.77],
-    lenkeran: [48.85, 38.75],
-    seki: [47.17, 41.19],
-    sirvan: [48.92, 39.93],
-    naxcivan: [45.41, 39.21],
     berde: [47.13, 40.38],
-    sabirabad: [48.47, 40.01],
+
   };
   const point = cities[listing.city?.slug || ""];
   const [show, setShow] = useState(false);
@@ -569,7 +561,7 @@ const choices = [
   ["LISTING_EXPIRING", "Elanın müddəti bitir"],
 ];
 const sections = [
-  ["cities","Şəhərlərə görə elanlar"],["categories","Kateqoriyalar"],["banners","Reklamlar"],
+  ["cities","Bərdə şəhəri və kəndləri"],["categories","Kateqoriyalar"],["banners","Reklamlar"],
   ["premium", "Premium"],
   ["recommended", "Tövsiyə olunan elanlar"],
   ["latest", "Son elanlar"],

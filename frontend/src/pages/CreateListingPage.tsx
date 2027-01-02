@@ -239,7 +239,12 @@ function ListingEditor({ initialId }: { initialId: string }) {
   const fee=settings.staging&&!listingId?category?.testFee||0:0;
   const phoneMode = category?.slug === "telefon";
   const config = useConfig(keyFor(category?.slug || "", child?.slug));
-  const city = cities.data?.items.find((item) => item.id === cityId);
+  const city = cities.data?.items.find((item) => item.slug === "berde");
+  useEffect(() => {
+    if (!city) return;
+    if (cityId !== city.id) setCityId(city.id);
+    if (districtId && !city.districts?.some(d=>d.id===districtId)) setDistrictId("");
+  },[city,cityId,districtId]);
 
   useEffect(()=>{
     if(!phoneMode||!config.data||!specs.Model)return;
@@ -426,7 +431,7 @@ function ListingEditor({ initialId }: { initialId: string }) {
       if (title.trim().length < 5 || description.trim().length < 20)
         return push("Başlıq ən azı 5, açıqlama 20 simvol olmalıdır");
       if (!price || Number(price) < 0 || Number(price) > 10000000) return push("Qiyməti yoxlayın");
-      if (!city || (city.districts?.length && !districtId)) return push("Şəhər və rayon seçin");
+      if (!city || (city.districts?.length && !districtId)) return push("Bərdə şəhərini və ya kəndi seçin");
       if (!/^(?:994|0)?[0-9]{9}$/.test(phone.replace(/[^0-9]/g, ""))) return push("Telefon nömrəsini yoxlayın");
 
     void submit(e);
@@ -619,26 +624,8 @@ function ListingEditor({ initialId }: { initialId: string }) {
                     />
                   </Field>
                 <Estimate category={categoryId} brand={brand} model={specs.Model||""} condition={condition} storage={specs["Yaddaş"]||""} apply={setPrice}/>
-                <Field label={t("Şəhər")}>
-                  <select
-                    className={inputClass}
-                    value={cityId}
-                    onChange={(event) => {
-                      setCityId(event.target.value);
-                      setDistrictId("");
-                    }}
-                    required
-                  >
-                    <option value="">Seçin</option>
-                    {cities.data?.items.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
                 {!!city?.districts?.length && (
-                <Field label="Rayon">
+                <Field label={t("Şəhər və ya kənd")}>
                   <select
                     className={inputClass}
                     value={districtId}

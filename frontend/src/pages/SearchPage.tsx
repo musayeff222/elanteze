@@ -38,7 +38,7 @@ export function SearchPage() {
     if (category) search.set("category", category);
     const map: Record<string, string> = {
       specs:"specs",alt: "subcategory",
-      seher: "city",
+
       rayon: "district",
       veziyyet: "condition",
       brend: "brand",
@@ -52,6 +52,7 @@ export function SearchPage() {
       const value = params.get(from);
       if (value) search.set(to, value);
     });
+    search.set("city","berde");
     return search.toString();
   }, [params, category]);
 
@@ -84,7 +85,7 @@ export function SearchPage() {
     setMobileFilters(false);
   }
 
-  const selectedCity = cities.data?.items.find((item) => item.slug === params.get("seher") || item.id === params.get("seher"));
+  const selectedCity = cities.data?.items.find(item=>item.slug==="berde");
   const categoryName = categories.data?.items.find((item) => item.slug === category)?.name;
 
   return (
@@ -118,14 +119,8 @@ export function SearchPage() {
               <option value="">{t("Hamısı")}</option>
               {categories.data.items.find(c=>c.slug===category)?.children?.map(c=><option key={c.id} value={c.slug}>{c.name}</option>)}
             </select>:null}
-            <select aria-label="Şəhər" className={inputClass} value={params.get("seher") || ""} onChange={(event) => { setParam("seher", event.target.value); }}>
-              <option value="">{t("Bütün şəhərlər")}</option>
-              {cities.data?.items.map((item) => (
-                <option key={item.id} value={item.slug}>{item.name}</option>
-              ))}
-            </select>
-            <select className={inputClass} value={params.get("rayon") || ""} onChange={(event) => setParam("rayon", event.target.value)}>
-              <option value="">{t("Bütün rayonlar")}</option>
+            <select aria-label={t("Şəhər və ya kənd")} className={inputClass} value={params.get("rayon") || ""} onChange={(event) => setParam("rayon", event.target.value)}>
+              <option value="">{t("Bütün Bərdə")}</option>
               {selectedCity?.districts?.map((item) => (
                 <option key={item.id} value={item.slug}>{item.name}</option>
               ))}
