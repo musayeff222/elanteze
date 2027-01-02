@@ -199,7 +199,7 @@ export const settingsSchema = z.object({
     logoUrl: z.string().max(300).optional(),
     faviconUrl: z.string().max(300).optional(),
     phone: z.string().max(30).optional(),
-    email: z.string().trim().email("E-poçt düzgün deyil").optional(),
+    email: z.string().trim().email("E-poçt düzgün deyil").or(z.literal("")).optional(),
     whatsapp: z.string().max(30).optional(),
     instagram: z.string().max(200).optional(),
     facebook: z.string().max(200).optional(),

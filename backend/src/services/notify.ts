@@ -41,7 +41,7 @@ export async function notify(input: {
         try {
           await webpush.sendNotification(
             d.subscription,
-            JSON.stringify({ title: "ALVER", body: "Yeni bildirişiniz var" }),
+            JSON.stringify({ title: "Bərdədə.az", body: "Yeni bildirişiniz var" }),
             {
               TTL: 900,
               timeout: 3000,

@@ -190,3 +190,66 @@ body:has(.ad-editor) .fixed.bottom-20{bottom:calc(82px + env(safe-area-inset-bot
 .variant-fixed strong{display:flex;align-items:center;gap:8px;font-weight:600}
 .variant-fixed i{display:block;width:18px;height:18px;border-radius:50%;border:1px solid #8885}
 .phone-variants>:last-child{border-bottom:none}
+
+/* Bərdədə.az */
+.bd-logo {
+  display:inline-flex; align-items:center; gap:7px; min-width:0;
+  font-weight:800; font-size:clamp(18px, 2vw, 24px); letter-spacing:-.045em;
+  color:#00594d; white-space:nowrap;
+}
+.bd-logo img {width:1.7em; height:1.7em; border-radius:28%; object-fit:cover}
+.bd-logo span {overflow:hidden;text-overflow:ellipsis}
+.bd-logo b {color:#c24a20;font-weight:inherit}
+.night .bd-logo {color:#9de9d2}
+.night .bd-logo b {color:#ffba80}
+.bd-hero {
+  isolation:isolate; overflow:hidden; position:relative; border-radius:26px;
+  padding:clamp(24px,3vw,40px); color:white;
+  background:linear-gradient(110deg,#003f39,#00594d 60%);
+}
+.bd-landscape {
+  position:absolute;z-index:-1;right:0;bottom:0;width:50%;height:100%;
+  object-fit:contain;object-position:bottom right;
+  mask-image:linear-gradient(90deg,transparent,#000 24%);
+}
+.bd-local {
+  display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff40;
+  background:#ffffff12;border-radius:32px;padding:7px 13px;font-size:13px;font-weight:600
+}
+.bd-local svg {color:#ffc574}
+.bd-hero h1 {
+  margin:14px 0 22px; max-width:60%; font-size:clamp(30px,4vw,52px);
+  line-height:1.12;font-weight:800;letter-spacing:-.04em;text-wrap:balance
+}
+.bd-hero strong {display:block;color:#ffc574;font-weight:inherit}
+.bd-hero form {
+  display:flex; gap:10px; align-items:center; width:53%; padding:6px 6px 6px 16px;
+  background:white;color:#00594d; border-radius:16px;box-shadow:0 8px 24px #002a262b
+}
+.bd-hero form:focus-within {outline:3px solid #ffc574}
+.bd-hero form input {flex:1;min-width:0;background:transparent!important;color:#183832!important;outline:none;font-size:16px}
+.bd-hero form input::placeholder {color:#657772}
+.bd-hero button {background:#ffc574;color:#153630;border-radius:11px;padding:12px 22px;font-weight:800;font-size:14px}
+.bd-hero button:hover {background:#ffda98}
+.bd-actions {display:flex;align-items:center;flex-wrap:wrap;gap:4px 20px;margin-top:12px;font-size:14px;font-weight:600}
+.bd-actions a {padding:10px 0}
+.bd-actions a:hover,.bd-local:hover {text-decoration:underline;text-underline-offset:4px}
+.bd-category:nth-child(3n+2) span {background:#ffeedb;color:#a44b12}
+.bd-category:nth-child(3n) span {background:#e7efff;color:#3760a5}
+.night .bd-category span {background:#294741;color:#adf0d4}
+@media(max-width:760px) {
+  .bd-hero {padding:18px 16px 10px;border-radius:20px}
+  .bd-landscape {width:56%;top:0;height:152px;object-fit:cover;object-position:center;
+    mask-image:linear-gradient(90deg,transparent,#000 38%),linear-gradient(#000 65%,transparent);
+    mask-composite:intersect}
+  .bd-hero h1 {font-size:clamp(23px,5.7vw,32px);max-width:56%;margin:10px 0 16px}
+  .bd-hero form {width:100%;gap:6px;padding:5px 5px 5px 10px}
+  .bd-hero button {padding:11px 14px}
+  .bd-actions {font-size:12px;gap:0 12px;margin-top:6px}
+  .bd-local {font-size:12px;padding:6px 9px}
+}
+@media(max-width:380px) {
+  .bd-logo {font-size:16px;gap:4px}
+  .bd-actions {gap:0 8px;font-size:11px}
+  .bd-hero form svg {display:none}
+}

@@ -47,6 +47,13 @@ export function ContactPage() {
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
 
+  if (!settings.email) return <section className="card mx-auto max-w-xl p-6">
+    <Seo title="Əlaqə" path="/elaqe" />
+    <h1 className="mb-3 text-2xl font-bold">Əlaqə</h1>
+    <p>E-poçt ünvanı hələ əlavə edilməyib.</p>
+    {settings.phone && <p>{settings.phone}</p>}
+  </section>;
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     const subject = encodeURIComponent(`${settings.siteName} əlaqə: ${name}`);
@@ -65,3 +72,4 @@ export function ContactPage() {
     </form>
   );
 }
+

@@ -1,18 +1,18 @@
 import { prisma } from "../lib/prisma";
 
 export const DEFAULT_SETTINGS: Record<string, string> = {
-  siteName: "ALVER",
+  siteName: "Bərdədə.az",
   themeColor:"green",
   logoUrl: "",
   faviconUrl: "",
-  phone: "+994501112233",
-  email: "elaqe@alver.az",
-  whatsapp: "+994501112233",
+  phone: "",
+  email: "",
+  whatsapp: "",
   instagram: "https://instagram.com/",
   facebook: "https://facebook.com/",
   tiktok: "https://www.tiktok.com/",
-  seoTitle: "ALVER — Azərbaycanda elanlar",
-  seoDescription: "ALVER-də telefon, elektronika, avtomobil, ev və digər elanları al və sat.",
+  seoTitle: "Bərdədə.az — Bərdə və ətraf rayonlarda elanlar",
+  seoDescription: "Bərdədə.az saytında telefon, elektronika, avtomobil, ev və digər elanları al və sat.",
   autoApproveListings: "false",
 };
 
@@ -20,6 +20,15 @@ export async function getSettings(): Promise<Record<string, string>> {
   const rows = await prisma.siteSetting.findMany({where:{NOT:{key:{startsWith:"moderator:"}}}});
   const settings = { ...DEFAULT_SETTINGS };
   for (const row of rows) settings[row.key] = row.value;
+  // Replace only original seed values, preserving administrator customizations.
+  const legacy: Record<string,string> = {
+    siteName: "ALVER", email: "elaqe@alver.az",
+    seoTitle: "ALVER — Azərbaycanda elanlar",
+    seoDescription: "ALVER-də telefon, elektronika, avtomobil, ev və digər elanları al və sat.",
+  };
+  for (const [key,value] of Object.entries(legacy)) {
+    if (settings[key] === value) settings[key] = DEFAULT_SETTINGS[key];
+  }
   return settings;
 }
 

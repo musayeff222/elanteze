@@ -99,5 +99,5 @@ export function InstallButton(){
   return ()=>window.removeEventListener("beforeinstallprompt",ready);
  },[]);
  if(!event)return null;
- return <button type="button" className="rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white" onClick={()=>{void event.prompt();setEvent(null)}}>ALVER-i quraşdır</button>
+ return <button type="button" className="rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white" onClick={()=>{void event.prompt();setEvent(null)}}>Bərdədə.az tətbiqini quraşdır</button>
 }

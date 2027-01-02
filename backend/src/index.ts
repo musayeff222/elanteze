@@ -13,7 +13,7 @@ async function main() {
   const server = http.createServer(app);
   initSocket(server);
   server.listen(config.port, () => {
-    console.log(`ALVER API http://localhost:${config.port}`);
+    console.log(`Bərdədə.az API http://localhost:${config.port}`);
     console.log(`Swagger http://localhost:${config.port}/api/docs`);
   });
   setInterval(() => {

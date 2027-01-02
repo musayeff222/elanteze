@@ -97,7 +97,7 @@ export function AdminLayout() {
     <div className="min-h-screen bg-[#eef1f4] text-ink">
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#0c1412] text-white transition md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-16 shrink-0 items-center justify-between px-5">
-          <Link to="/admin" className="text-lg font-extrabold" onClick={() => setOpen(false)}>ALVER idarə</Link>
+          <Link to="/admin" className="text-lg font-extrabold" onClick={() => setOpen(false)}>Bərdədə.az idarə</Link>
           <button className="md:hidden" type="button" onClick={() => setOpen(false)} aria-label="Bağla"><X size={18} /></button>
         </div>
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-6">

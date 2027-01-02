@@ -3,7 +3,7 @@ import { api } from "../api";
 import { Settings } from "../types";
 
 const fallback: Settings = {
-  siteName: "ALVER",
+  siteName: "Bərdədə.az",
   logoUrl: "",
   faviconUrl: "",
   phone: "",
@@ -12,8 +12,8 @@ const fallback: Settings = {
   instagram: "",
   facebook: "",
   tiktok: "",
-  seoTitle: "ALVER — Azərbaycanda elanlar",
-  seoDescription: "ALVER-də elan yerləşdirin, axtarın və satıcı ilə birbaşa yazışın.",
+  seoTitle: "Bərdədə.az — Bərdə və ətraf rayonlarda elanlar",
+  seoDescription: "Bərdədə.az saytında elan yerləşdirin, axtarın və satıcı ilə birbaşa yazışın.",
 };
 
 const SettingsContext = createContext<{ settings: Settings; reload: () => void }>({ settings: fallback, reload: () => undefined });

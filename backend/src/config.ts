@@ -33,7 +33,7 @@ export const config = {
     port: Number(process.env.SMTP_PORT || 587),
     user: process.env.SMTP_USER || "",
     pass: process.env.SMTP_PASS || "",
-    from: process.env.SMTP_FROM || "ALVER <noreply@alver.az>",
+    from: process.env.SMTP_FROM || "Bərdədə.az <noreply@berdede.az>",
   },
   maxImageBytes: 8 * 1024 * 1024,
   maxVideoBytes: (process.env.VERCEL ? 4 : 30) * 1024 * 1024,

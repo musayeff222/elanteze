@@ -1,4 +1,8 @@
 const dictionary:Record<string,string[]> = {
+ "Axtardığın hər şey": ["Aradığın her şey","Всё, что вы ищете,","Everything you need"],
+ "Bərdədə!": ["Berde’de!","в Барде!","in Barda!"],
+ "Bərdə elanları": ["Berde ilanları","Объявления Барды","Barda listings"],
+ "Bərdə və ətraf rayonlar": ["Berde ve çevresi","Барда и окрестности","Barda and nearby districts"],
 
  "Cihazlar və bildirişlər": [
   "Cihazlar ve bildirimler",
@@ -90,10 +94,10 @@ const dictionary:Record<string,string[]> = {
   "Черновики",
   "Drafts"
  ],
- "ALVER-i telefona quraşdır": [
-  "ALVER’i telefona yükle",
-  "Установить ALVER",
-  "Install ALVER"
+ "Bərdədə.az tətbiqini telefona quraşdır": [
+  "Bərdədə.az’i telefona yükle",
+  "Установить Bərdədə.az",
+  "Install Bərdədə.az"
  ],
  "Dəstək və idarəetmə": [
   "Destek ve yönetim",

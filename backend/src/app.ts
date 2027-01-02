@@ -68,7 +68,7 @@ export function createApp(shell?: string) {
     app.use(["/api/auth/verify-phone","/api/auth/resend-phone","/api/auth/resend-email"], authLimiter);
   }
 
-  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: "ALVER API" }));
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: "Bərdədə.az API" }));
   app.get("/api/openapi.json", (_req, res) => res.json(openApiDocument));
   app.get("/sitemap.xml", async (_req, res, next) => {
     try {

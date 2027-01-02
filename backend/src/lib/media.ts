@@ -57,7 +57,7 @@ export async function saveImage(buffer: Buffer, listing=false): Promise<{ url: s
   const full = await sharp(buffer, { limitInputPixels: 20_000_000 })
     .rotate()
     .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
-    .composite(mark?[{input:logo??Buffer.from('<svg width="100" height="32" xmlns="http://www.w3.org/2000/svg"><rect width="94" height="26" rx="7" fill="#063" opacity=".57"/><text x="15" y="19" font-family="sans-serif" font-size="16" font-weight="bold" fill="white">ALVER</text></svg>'),gravity:"southeast"}]:[])
+    .composite(mark?[{input:logo??Buffer.from('<svg width="148" height="32" xmlns="http://www.w3.org/2000/svg"><rect width="142" height="26" rx="7" fill="#00594d" opacity=".57"/><text x="15" y="19" font-family="sans-serif" font-size="16" font-weight="bold" fill="white">Bərdədə.az</text></svg>'),gravity:"southeast"}]:[])
     .webp({ quality: 80 })
     .toBuffer();
   await storeUpload(filename, full, "image/webp");

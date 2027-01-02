@@ -26,7 +26,7 @@ export async function preview(slug: string, html: string) {
     return { html: html.replace("</head>", '<meta name="robots" content="noindex"></head>'), status: 404 };
   const origin = new URL(config.frontendUrl).origin,
     url = origin + "/elan/" + item.slug;
-  const title = item.title + " · " + item.price + " AZN | ALVER",
+  const title = item.title + " · " + item.price + " AZN | Bərdədə.az",
     description = item.description.slice(0, 160);
   const image = item.images[0]?.url ? origin + item.images[0].url : undefined;
   const product = {

@@ -286,7 +286,7 @@ authRouter.post(
       const response = await fetch(process.env.SMS_GATEWAY_URL!, {
         method: "POST", redirect:"error", signal:AbortSignal.timeout(8000),
         headers: {Authorization:"Bearer "+process.env.SMS_GATEWAY_TOKEN,"Content-Type":"application/json"},
-        body:JSON.stringify({to:user.phone, text:"ALVER təsdiq kodu: "+code})
+        body:JSON.stringify({to:user.phone, text:"Bərdədə.az təsdiq kodu: "+code})
       }).catch(()=>null);
       if (!response?.ok) {
         await prisma.user.updateMany({where:{id:user.id,phoneVerifyHash:sha256(code)},data:{phoneVerifyHash:null,phoneVerifyExp:null}});

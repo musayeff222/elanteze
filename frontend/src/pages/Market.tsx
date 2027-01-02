@@ -555,7 +555,7 @@ export function InstallHelp() {
   if (window.matchMedia("(display-mode: standalone)").matches) return null;
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer font-semibold text-brand-700">{t("ALVER-i telefona quraşdır")}</summary>
+      <summary className="cursor-pointer font-semibold text-brand-700">{t("Bərdədə.az tətbiqini telefona quraşdır")}</summary>
       <p className="my-2">iPhone · Safari-də Paylaş → Əsas ekrana əlavə et</p>
       <p>Android · Chrome menyusu → Tətbiqi quraşdır və ya Əsas ekrana əlavə et</p>
       <p className="mt-2 text-mist">Elanlar və mesajlar üçün internet lazımdır.</p>

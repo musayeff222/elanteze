@@ -1,9 +1,9 @@
 export const openApiDocument = {
   openapi: "3.0.3",
   info: {
-    title: "ALVER API",
+    title: "Bərdədə.az API",
     version: "1.0.0",
-    description: "ALVER elan platformasının REST API sənədi. Sorğular HTTP-only cookie ilə autentifikasiya olunur.",
+    description: "Bərdədə.az elan platformasının REST API sənədi. Sorğular HTTP-only cookie ilə autentifikasiya olunur.",
   },
   servers: [{ url: "/api" }],
   tags: [

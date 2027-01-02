@@ -25,16 +25,10 @@ import { fullName } from "../format";
 import {InstallButton} from "./Commerce";
 function Logo() {
   const { settings } = useSettings();
-  return (
-    <Link to="/" className="flex min-w-0 items-center gap-2 font-extrabold tracking-tight text-brand-800">
-      {settings.logoUrl ? (
-        <img src={settings.logoUrl} alt={settings.siteName} className="h-9 w-9 rounded-xl object-cover" />
-      ) : (
-        <svg className="h-10 w-10" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#096649"/><path d="M9 30 19 9h3l9 21h-6l-5-13-5 13Z" fill="white"/><circle cx="20" cy="28" r="3" fill="#ffcc4b"/></svg>
-      )}
-      <span className="max-w-[26vw] truncate text-lg sm:max-w-48 sm:text-xl">{settings.siteName}</span>
-    </Link>
-  );
+  return <Link to="/" className="bd-logo">
+    <img src={settings.logoUrl || "/favicon.svg"} alt="" />
+    <span>{settings.siteName === "Bərdədə.az" ? <>Bərdədə<b>.az</b></> : settings.siteName}</span>
+  </Link>;
 }
 
 export function Layout() {
@@ -228,7 +222,7 @@ export function Layout() {
             <Menu />
           </button>
         </div>
-        {hideCategories ? null : (
+        {hideCategories || location.pathname === "/" ? null : (
           <div className="container-app flex gap-2 overflow-x-auto pb-3">
             <Link to="/magazalar" className="inline-flex shrink-0 items-center rounded-full bg-brand-700 px-4 py-1.5 text-sm font-bold text-white">Mağazalar</Link>
             {categories.map((category) => {
@@ -268,7 +262,7 @@ export function Layout() {
           <div>
             <Logo />
             <InstallButton/>
-            <p className="mt-3 text-sm text-mist">{t("Azərbaycanda yaxınlıqdakı elanları tap, sat və yazış.")}</p>
+            <p className="mt-3 text-sm text-mist">{t("Bərdə və ətraf rayonlar")} · berdede.az</p>
           </div>
           <div className="space-y-2 text-sm">
             <Link className="block" to="/haqqimizda">{t("Haqqımızda")}</Link>

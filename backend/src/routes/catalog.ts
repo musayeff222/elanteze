@@ -214,7 +214,7 @@ catalogRouter.get(
 );
 
 catalogRouter.get("/health", (_req, res) => {
-  res.json({ status: "ok", name: "ALVER" });
+  res.json({ status: "ok", name: "Bərdədə.az" });
 });
 
 import {schema,formFor} from "../services/attributes";
